@@ -51,3 +51,27 @@ body {
     height: -webkit-fill-available;
   }
 }
+
+@layer utilities {
+
+  /* إخفاء شريط التمرير أفقياً */
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+  }
+
+  .scrollbar-none {
+    scrollbar-width: none;
+  }
+
+  /* تمرير سلس — يُستخدم فقط على حاوية البانر (ليس عالمياً) */
+  .scroll-smooth {
+    scroll-behavior: smooth;
+  }
+
+  /* احترام prefers-reduced-motion */
+  @media (prefers-reduced-motion: reduce) {
+    .scroll-smooth {
+      scroll-behavior: auto;
+    }
+  }
+}
