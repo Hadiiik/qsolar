@@ -78,61 +78,68 @@ export function ComponentsStep({
           "Finalizing design & components...",
         ];
 
-  useEffect(() => {
-    if (!calculating) {
-      setProgress(0);
-      setCurrentStepIndex(0);
-      return;
-    }
+   useEffect(() => {
+     if (!calculating) {
+       setProgress(0);
+       setCurrentStepIndex(0);
+       return;
+     }
 
-    // محاكاة تقدم حقيقي وسلس
-    const totalDuration = 13000; // 10 ثواني مدة ثابتة ومعقولة
-    const intervalTime = 50;
-    const stepsCount = calculationSteps.length;
+     // محاكاة تقدم حقيقي وسلس
+     const totalDuration = 13000;
+     const intervalTime = 50;
+     const stepsCount = calculationSteps.length;
 
-    let startTime = Date.now();
+     let startTime = Date.now();
 
-    const timer = setInterval(() => {
-      const elapsed = Date.now() - startTime;
-      const initialBurstDuration = 1000;
-      const rawProgress =
-        elapsed < initialBurstDuration
-          ? (elapsed / initialBurstDuration) * 50
-          : 50 +
-            ((elapsed - initialBurstDuration) /
-              (totalDuration - initialBurstDuration)) *
-              49;
+     const timer = setInterval(() => {
+       const elapsed = Date.now() - startTime;
+       const initialBurstDuration = 1000;
+       const rawProgress =
+         elapsed < initialBurstDuration
+           ? (elapsed / initialBurstDuration) * 50
+           : 50 +
+             ((elapsed - initialBurstDuration) /
+               (totalDuration - initialBurstDuration)) *
+               49;
 
-      setProgress(rawProgress);
+       setProgress(rawProgress);
 
-      // تحديث النص بناءً على نسبة التقدم
-      const stepIndex = Math.min(
-        Math.floor((rawProgress / 100) * stepsCount),
-        stepsCount - 1,
-      );
-      setCurrentStepIndex(stepIndex);
+       const stepIndex = Math.min(
+         Math.floor((rawProgress / 100) * stepsCount),
+         stepsCount - 1,
+       );
+       setCurrentStepIndex(stepIndex);
 
-      if (elapsed >= totalDuration) {
-        clearInterval(timer);
-        setProgress(100);
-        setTimeout(() => {
-          setCalculating(false);
-          onCalculate();
+       if (elapsed >= totalDuration) {
+         clearInterval(timer);
+         setProgress(100);
 
-          // Scroll after the calculation updates the page layout.
-          requestAnimationFrame(() => {
-            requestAnimationFrame(() => {
-              window.scrollTo({ top: 0, left: 0, behavior: "smooth" });
-              document.documentElement.scrollTop = 0;
-              document.body.scrollTop = 0;
-            });
-          });
-        }, 400); // تأخير بسيط لإظهار اكتمال الشريط
-      }
-    }, intervalTime);
+         setTimeout(() => {
+           setCalculating(false);
+           onCalculate();
 
-    return () => clearInterval(timer);
-  }, [calculating, calculationSteps.length, onCalculate]);
+           // --- الحل هنا: التمرير داخل الحاوية الداخلية ---
+           requestAnimationFrame(() => {
+             // نبحث عن العنصر الذي يحمل data-scroll-area داخل الصفحة
+             const scrollContainer =
+               document.querySelector("[data-scroll-area]");
+             if (scrollContainer) {
+               scrollContainer.scrollTo({
+                 top: 0,
+                 behavior: "smooth",
+               });
+             } else {
+               // حل احتياطي في حال لم يوجد العنصر (لا ينبغي أن يحدث)
+               window.scrollTo({ top: 0, behavior: "smooth" });
+             }
+           });
+         }, 400);
+       }
+     }, intervalTime);
+
+     return () => clearInterval(timer);
+   }, [calculating, calculationSteps.length, onCalculate]);
 
   const handleCalculate = () => {
     if (calculating) return;
