@@ -1,11 +1,13 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import {
   BatteryFull,
   CaretDown,
   CheckCircle,
   Lightning,
   Moon,
+  Plug,
   Plus,
   Sun,
   Trash,
@@ -46,6 +48,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
   const [selectionMode, setSelectionMode] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [highlighted, setHighlighted] = useState<string | null>(null);
 
   /* ───── المكونات المخصصة المحفوظة ───── */
   const [customs, setCustoms] = useState<CustomPreset[]>([]);
@@ -55,9 +58,45 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
   const [customPower, setCustomPower] = useState<number>(100);
   const [customHours, setCustomHours] = useState<number>(4);
 
-  /* ───── السكرول إلى منتصف الشاشة ───── */
+  /* ───── توست لطيف ───── */
+  const [toast, setToast] = useState<string | null>(null);
+  const toastTimer = useRef<number | null>(null);
+  const showToast = (msg: string) => {
+    setToast(msg);
+    if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    toastTimer.current = window.setTimeout(() => setToast(null), 1800);
+  };
+  useEffect(
+    () => () => {
+      if (toastTimer.current) window.clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  /* ───── السكرول إلى منتصف الشاشة (ناعم يدويًا) ───── */
   const cardRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const customFormRef = useRef<HTMLDivElement | null>(null);
+
+  const smoothScrollTo = (
+    el: HTMLElement,
+    targetTop: number,
+    duration = 320,
+  ) => {
+    const start = el.scrollTop;
+    const delta = targetTop - start;
+    if (Math.abs(delta) < 2) return;
+
+    const startTime = performance.now();
+    const easeOutCubic = (t: number) => 1 - Math.pow(1 - t, 3);
+
+    const step = (now: number) => {
+      const t = Math.min((now - startTime) / duration, 1);
+      el.scrollTop = start + delta * easeOutCubic(t);
+      if (t < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  };
+
   const scrollToCenter = (el: HTMLElement | null) => {
     if (!el) return;
 
@@ -72,24 +111,21 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
       scroller = scroller.parentElement;
     }
     if (!scroller) return;
+    const target = scroller;
 
-    // استخدم rAF مرتين لضمان رسم العنصر (خصوصًا عند فتح بطاقة جديدة)
+    // انتظر حتى تستقر الأبعاد بعد فتح البطاقة
     requestAnimationFrame(() => {
       requestAnimationFrame(() => {
         const elRect = el.getBoundingClientRect();
-        const scRect = scroller!.getBoundingClientRect();
-
-        // المسافة الحالية بين أعلى العنصر وأعلى الحاوية
+        const scRect = target.getBoundingClientRect();
         const delta = elRect.top - scRect.top;
-
-        // الهدف: منتصف العنصر = منتصف الحاوية
-        const target =
-          scroller!.scrollTop + delta - scRect.height / 2 + elRect.height / 2;
-
-        scroller!.scrollTo({
-          top: Math.max(0, target),
-          behavior: "smooth",
-        });
+        const desired =
+          target.scrollTop + delta - scRect.height / 2 + elRect.height / 2;
+        const clamped = Math.max(
+          0,
+          Math.min(desired, target.scrollHeight - target.clientHeight),
+        );
+        smoothScrollTo(target, clamped, 320);
       });
     });
   };
@@ -112,10 +148,11 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
 
   /* ───── إضافة device من preset ───── */
   const addFromPreset = (p: DevicePreset) => {
+    const name = lang === "ar" ? p.name : p.nameEn;
     onChange([
       {
         id: uid(),
-        name: lang === "ar" ? p.name : p.nameEn,
+        name,
         power: p.power,
         hours: p.defaultHours,
         usageType: p.defaultHours >= 12 ? "night" : "mixed",
@@ -123,6 +160,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
       },
       ...devices,
     ]);
+    showToast(lang === "ar" ? `تمت اضافة ${name}` : `${name} added`);
   };
 
   /* ───── إضافة مخصص: يُحفظ في presets + يضاف للقائمة ───── */
@@ -155,6 +193,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
     setCustomPower(100);
     setCustomHours(4);
     setShowCustomForm(false);
+    showToast(lang === "ar" ? `تمت اضافة ${name}` : `${name} added`);
   };
 
   /* ───── حذف مخصص من مكتبة الـ presets ───── */
@@ -171,6 +210,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
   const remove = (id: string) => {
     onChange(devices.filter((d) => d.id !== id));
     if (expanded === id) setExpanded(null);
+    if (highlighted === id) setHighlighted(null);
     setSelected((s) => {
       const n = new Set(s);
       n.delete(id);
@@ -182,6 +222,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
   const deleteAll = () => {
     onChange([]);
     setExpanded(null);
+    setHighlighted(null);
     setSelected(new Set());
     setSelectionMode(false);
   };
@@ -190,6 +231,7 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
   const deleteSelected = () => {
     if (selected.size === 0) return;
     onChange(devices.filter((d) => !selected.has(d.id)));
+    if (highlighted && selected.has(highlighted)) setHighlighted(null);
     setSelected(new Set());
     setSelectionMode(false);
     setExpanded(null);
@@ -232,11 +274,6 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
             >
               {lang === "ar" ? "أضف جهازاً" : "Add Device"}
             </SectionTitle>
-            <p className="mt-1 text-[11px] text-qsolar-text-secondary">
-              {lang === "ar"
-                ? "اضغط هنا لعرض المكتبة واختيار جهاز"
-                : "Tap here to browse the library and choose a device"}
-            </p>
           </div>
           <span className="flex items-center gap-2">
             {customs.length > 0 && (
@@ -248,7 +285,9 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
             )}
             <CaretDown
               size={16}
-              className={`shrink-0 text-qsolar-muted transition-transform ${showDeviceLibrary ? "rotate-180" : ""}`}
+              className={`shrink-0 text-qsolar-muted transition-transform ${
+                showDeviceLibrary ? "rotate-180" : ""
+              }`}
             />
           </span>
         </button>
@@ -267,118 +306,116 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
                 ? "اختر من مكتبة الأجهزة أو أضف جهازاً مخصصاً"
                 : "Choose from the device library or add a custom device"}
             </span>
-            <CaretDown
-              size={14}
-              className="shrink-0 -rotate-90 text-qsolar-orange"
-            />
           </button>
         )}
 
         {showDeviceLibrary && (
           <>
-        <InternalScrollArea>
-          <div className="grid grid-cols-2 gap-2">
-            {presets.map((p) => {
-              const isCustom = customs.some((c) => c.name === p.name);
-              return (
-                <div key={p.nameEn} className="relative">
+            <InternalScrollArea>
+              <div className="grid grid-cols-2 gap-2">
+                {presets.map((p) => {
+                  const isCustom = customs.some((c) => c.name === p.name);
+                  return (
+                    <div key={p.nameEn} className="relative">
+                      <button
+                        type="button"
+                        onClick={() => addFromPreset(p)}
+                        className="w-full flex flex-col items-start gap-1 p-3 rounded-md bg-qsolar-surface-2 border border-qsolar-border touch-manipulation text-start transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange"
+                      >
+                        <span className="text-[13px] font-semibold text-qsolar-text pe-8 truncate w-full">
+                          {lang === "ar" ? p.name : p.nameEn}
+                        </span>
+                        <span className="text-[11px] text-qsolar-text-secondary tabular-nums">
+                          {p.power} W
+                        </span>
+                        <span className="absolute top-2 end-2 flex h-6 w-6 items-center justify-center rounded-full bg-qsolar-orange text-qsolar-bg">
+                          <Plus size={14} weight="bold" />
+                        </span>
+                      </button>
+                      {isCustom && (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            const c = customs.find((x) => x.name === p.name);
+                            if (c) removeCustomPreset(c.id);
+                          }}
+                          aria-label={
+                            lang === "ar"
+                              ? "حذف من المكتبة"
+                              : "Remove from library"
+                          }
+                          className="absolute -top-1.5 -start-1.5 h-6 w-6 rounded-full bg-qsolar-red text-white flex items-center justify-center shadow-md active:scale-90"
+                        >
+                          <Trash size={12} weight="fill" />
+                        </button>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            </InternalScrollArea>
+
+            {showCustomForm ? (
+              <div
+                ref={customFormRef}
+                className="mt-3 space-y-2 p-3 rounded-md bg-qsolar-surface-2 border border-qsolar-border"
+              >
+                <input
+                  value={customName}
+                  onChange={(e) => setCustomName(e.target.value)}
+                  placeholder={lang === "ar" ? "اسم الجهاز" : "Device name"}
+                  className="w-full h-12 px-3 bg-qsolar-surface border border-qsolar-border-strong rounded-md text-qsolar-text text-[15px] focus:outline-none focus:border-qsolar-orange focus:ring-2 focus:ring-qsolar-orange/30"
+                />
+                <div className="grid grid-cols-2 gap-2">
+                  <Field label={lang === "ar" ? "الاستطاعة (W)" : "Power (W)"}>
+                    <NumberInput
+                      value={customPower}
+                      onCommit={setCustomPower}
+                      placeholder="100"
+                    />
+                  </Field>
+                  <Field label={lang === "ar" ? "ساعات/اليوم" : "Hours/Day"}>
+                    <NumberInput
+                      value={customHours}
+                      decimals
+                      onCommit={setCustomHours}
+                      placeholder="4"
+                    />
+                  </Field>
+                </div>
+                <div className="grid grid-cols-2 gap-2">
                   <button
                     type="button"
-                    onClick={() => addFromPreset(p)}
-                    className="w-full flex flex-col items-start gap-1 p-3 rounded-md bg-qsolar-surface-2 border border-qsolar-border touch-manipulation text-start transition-transform active:scale-[0.97] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange"
+                    onClick={() => setShowCustomForm(false)}
+                    className="h-11 rounded-md bg-white/[0.08] text-qsolar-text text-[13px] font-semibold touch-manipulation active:scale-95"
                   >
-                    <span className="text-[13px] font-semibold text-qsolar-text pe-8 truncate w-full">
-                      {lang === "ar" ? p.name : p.nameEn}
-                    </span>
-                    <span className="text-[11px] text-qsolar-text-secondary tabular-nums">
-                      {p.power} W
-                    </span>
-                    <span className="absolute top-2 end-2 flex h-6 w-6 items-center justify-center rounded-full bg-qsolar-orange text-qsolar-bg">
-                      <Plus size={14} weight="bold" />
-                    </span>
+                    {lang === "ar" ? "إلغاء" : "Cancel"}
                   </button>
-                  {isCustom && (
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        const c = customs.find((x) => x.name === p.name);
-                        if (c) removeCustomPreset(c.id);
-                      }}
-                      aria-label={
-                        lang === "ar" ? "حذف من المكتبة" : "Remove from library"
-                      }
-                      className="absolute -top-1.5 -start-1.5 h-6 w-6 rounded-full bg-qsolar-red text-white flex items-center justify-center shadow-md active:scale-90"
-                    >
-                      <Trash size={12} weight="fill" />
-                    </button>
-                  )}
+                  <button
+                    type="button"
+                    onClick={addCustom}
+                    disabled={
+                      !customName.trim() || customPower <= 0 || customHours <= 0
+                    }
+                    className="h-11 rounded-md bg-qsolar-orange text-qsolar-bg text-[13px] font-bold touch-manipulation active:scale-95 disabled:opacity-40"
+                  >
+                    {lang === "ar" ? "حفظ وإضافة" : "Save & Add"}
+                  </button>
                 </div>
-              );
-            })}
-          </div>
-        </InternalScrollArea>
-
-        {showCustomForm ? (
-          <div
-            ref={customFormRef}
-            className="mt-3 space-y-2 p-3 rounded-md bg-qsolar-surface-2 border border-qsolar-border"
-          >
-            <input
-              value={customName}
-              onChange={(e) => setCustomName(e.target.value)}
-              placeholder={lang === "ar" ? "اسم الجهاز" : "Device name"}
-              className="w-full h-12 px-3 bg-qsolar-surface border border-qsolar-border-strong rounded-md text-qsolar-text text-[15px] focus:outline-none focus:border-qsolar-orange focus:ring-2 focus:ring-qsolar-orange/30"
-            />
-            <div className="grid grid-cols-2 gap-2">
-              <Field label={lang === "ar" ? "الاستطاعة (W)" : "Power (W)"}>
-                <NumberInput
-                  value={customPower}
-                  onCommit={setCustomPower}
-                  placeholder="100"
-                />
-              </Field>
-              <Field label={lang === "ar" ? "ساعات/اليوم" : "Hours/Day"}>
-                <NumberInput
-                  value={customHours}
-                  decimals
-                  onCommit={setCustomHours}
-                  placeholder="4"
-                />
-              </Field>
-            </div>
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setShowCustomForm(false)}
-                className="h-11 rounded-md bg-white/[0.08] text-qsolar-text text-[13px] font-semibold touch-manipulation active:scale-95"
+              </div>
+            ) : (
+              <SecondaryButton
+                onClick={() => {
+                  setShowDeviceLibrary(true);
+                  setShowCustomForm(true);
+                }}
+                className="mt-3"
               >
-                {lang === "ar" ? "إلغاء" : "Cancel"}
-              </button>
-              <button
-                type="button"
-                onClick={addCustom}
-                disabled={
-                  !customName.trim() || customPower <= 0 || customHours <= 0
-                }
-                className="h-11 rounded-md bg-qsolar-orange text-qsolar-bg text-[13px] font-bold touch-manipulation active:scale-95 disabled:opacity-40"
-              >
-                {lang === "ar" ? "حفظ وإضافة" : "Save & Add"}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <SecondaryButton
-            onClick={() => {
-              setShowDeviceLibrary(true);
-              setShowCustomForm(true);
-            }}
-            className="mt-3"
-          >
-            <Plus size={16} weight="bold" />{" "}
-            {lang === "ar" ? "جهاز مخصص" : "Custom Device"}
-          </SecondaryButton>
-        )}
+                <Plus size={16} weight="bold" />{" "}
+                {lang === "ar" ? "جهاز مخصص" : "Custom Device"}
+              </SecondaryButton>
+            )}
           </>
         )}
       </Card>
@@ -461,14 +498,19 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
                       device={d}
                       lang={lang}
                       open={open}
+                      highlighted={highlighted === d.id}
                       selectionMode={selectionMode}
                       selected={isSelected}
-                      onToggleOpen={() =>
-                        selectionMode
-                          ? toggleSelect(d.id)
-                          : setExpanded(open ? null : d.id)
-                      }
+                      onToggleOpen={() => {
+                        setHighlighted(d.id);
+                        if (selectionMode) {
+                          toggleSelect(d.id);
+                        } else {
+                          setExpanded(open ? null : d.id);
+                        }
+                      }}
                       onLongPress={() => {
+                        setHighlighted(d.id);
                         setSelectionMode(true);
                         setSelected(new Set([d.id]));
                         setExpanded(null);
@@ -593,6 +635,29 @@ export function DeviceStep({ devices, onChange, onNext, lang }: Props) {
       <PrimaryButton onClick={onNext} disabled={devices.length === 0}>
         {lang === "ar" ? "التالي: الإعدادات" : "Next: Settings"}
       </PrimaryButton>
+
+      {/* Toast لطيف */}
+      {toast && (
+        <div className="fixed top-4 inset-x-0 flex justify-center px-4 pointer-events-none z-[1000]">
+          <motion.div
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            transition={{ duration: 0.18, ease: [0.16, 1, 0.3, 1] }}
+            role="status"
+            aria-live="polite"
+            className="flex items-center gap-2 rounded-full bg-qsolar-surface-2/95 backdrop-blur-sm border border-qsolar-border-strong px-4 py-2 shadow-lg"
+          >
+            <CheckCircle
+              size={14}
+              weight="fill"
+              className="text-qsolar-green shrink-0"
+            />
+            <span className="text-[13px] text-qsolar-text font-medium">
+              {toast}
+            </span>
+          </motion.div>
+        </div>
+      )}
     </div>
   );
 }
@@ -602,6 +667,7 @@ function DeviceRow({
   device,
   lang,
   open,
+  highlighted,
   selectionMode,
   selected,
   onToggleOpen,
@@ -612,6 +678,7 @@ function DeviceRow({
   device: Device;
   lang: Lang;
   open: boolean;
+  highlighted: boolean;
   selectionMode: boolean;
   selected: boolean;
   onToggleOpen: () => void;
@@ -640,15 +707,27 @@ function DeviceRow({
     onToggleOpen();
   };
 
+  // آخر عنصر تم النقر عليه يبقى مميزاً حتى بعد طي البطاقة
+  const isActive = open || highlighted || selected;
+
   return (
     <div
       ref={cardRef}
-      className={`rounded-md border overflow-hidden transition-colors ${
-        selected
-          ? "bg-qsolar-orange/10 border-qsolar-orange/50"
-          : "bg-qsolar-surface-2 border-qsolar-border"
-      }`}
+      className={[
+        "relative rounded-md overflow-hidden transition-all duration-200",
+        isActive
+          ? "bg-qsolar-surface-2 border border-qsolar-orange/40 shadow-md"
+          : "bg-qsolar-surface-2 border border-qsolar-border",
+      ].join(" ")}
     >
+      {/* شريط حالة علوي رفيع (1.5px) — يظهر فقط عند النشاط */}
+      {isActive && (
+        <div
+          aria-hidden
+          className="absolute inset-x-0 top-0 h-[1.5px] bg-gradient-to-r from-transparent via-qsolar-orange to-transparent"
+        />
+      )}
+
       <button
         type="button"
         onClick={handleClick}
@@ -657,11 +736,11 @@ function DeviceRow({
         onPointerLeave={clear}
         onPointerCancel={clear}
         onContextMenu={(e) => e.preventDefault()}
-        className="w-full flex items-center justify-between gap-3 p-3 touch-manipulation text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange select-none"
+        className="relative w-full flex items-center justify-between gap-3 p-3 touch-manipulation text-start focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange select-none"
       >
         {selectionMode && (
           <span
-            className={`shrink-0 flex h-5 w-5 items-center justify-center rounded-full border-2 ${
+            className={`shrink-0 flex h-5 w-5 items-center justify-center rounded-full border-2 transition-colors ${
               selected
                 ? "bg-qsolar-orange border-qsolar-orange text-qsolar-bg"
                 : "border-qsolar-border-strong"
@@ -670,25 +749,54 @@ function DeviceRow({
             {selected && <CheckCircle size={12} weight="fill" />}
           </span>
         )}
+
+        {/* أيقونة الجهاز داخل دائرة — تعطي هوية لكل صف */}
+        <span
+          className={`shrink-0 flex h-9 w-9 items-center justify-center rounded-full transition-colors ${
+            isActive
+              ? "bg-qsolar-orange/15 ring-1 ring-qsolar-orange/30 text-qsolar-orange"
+              : "bg-white/[0.04] ring-1 ring-white/[0.06] text-qsolar-text-secondary"
+          }`}
+        >
+          <Plug size={16} weight={isActive ? "fill" : "regular"} />
+        </span>
+
         <div className="min-w-0 flex-1">
           <p className="text-[14px] font-semibold text-qsolar-text truncate">
             {device.name}
           </p>
           <p className="text-[11px] text-qsolar-text-secondary tabular-nums">
             {device.power}W × {device.hours}h ={" "}
-            {Math.round(device.power * device.hours)}Wh
+            <span className="text-qsolar-text font-medium">
+              {Math.round(device.power * device.hours)}
+            </span>{" "}
+            Wh
           </p>
         </div>
+
         {!selectionMode && (
           <CaretDown
             size={16}
-            className={`shrink-0 text-qsolar-muted transition-transform ${open ? "rotate-180" : ""}`}
+            className={`shrink-0 text-qsolar-muted transition-transform duration-200 ${
+              open ? "rotate-180 text-qsolar-orange" : ""
+            }`}
           />
         )}
       </button>
+
       {open && !selectionMode && (
-        <div className="px-3 pb-3 space-y-3 border-t border-qsolar-border pt-3">
-          {children}
+        <div className="relative px-3 pb-3 space-y-3 border-t border-qsolar-border/60 pt-3">
+          {/* شبكة خفيفة جدًا داخل منطقة الإعدادات — عمق بصري فقط، لا ضوضاء */}
+          <div
+            aria-hidden
+            className="pointer-events-none absolute inset-0 opacity-[0.025]"
+            style={{
+              backgroundImage:
+                "linear-gradient(to right, currentColor 1px, transparent 1px), linear-gradient(to bottom, currentColor 1px, transparent 1px)",
+              backgroundSize: "22px 22px",
+            }}
+          />
+          <div className="relative">{children}</div>
         </div>
       )}
     </div>
@@ -730,6 +838,7 @@ function InternalScrollArea({ children }: { children: ReactNode }) {
           WebkitOverflowScrolling: "touch",
           scrollbarWidth: "thin",
           scrollbarColor: "rgba(148,163,184,0.40) transparent",
+          transition: "height 200ms ease-out",
         }}
       >
         {children}

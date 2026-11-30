@@ -71,17 +71,22 @@ export const DEFAULT_COMPONENTS: ComponentSettings = {
 
 export const DEVICE_PRESETS: DevicePreset[] = [
   { name: "ثلاجة", nameEn: "Refrigerator", power: 150, defaultHours: 24 },
-  { name: "مكيف 1 طن", nameEn: "AC 1 Ton", power: 1200, defaultHours: 6 },
-  { name: "مكيف 1.5 طن", nameEn: "AC 1.5 Ton", power: 1800, defaultHours: 6 },
-  { name: "غسالة", nameEn: "Washer", power: 500, defaultHours: 2 },
-  { name: "مجفف", nameEn: "Dryer", power: 2000, defaultHours: 2 },
+  { name: "مكيف 1 طن", nameEn: "AC 1 Ton", power: 900, defaultHours: 4 },
+  { name: "مكيف 1.5 طن", nameEn: "AC 1.5 Ton", power: 1300, defaultHours: 4 },
+  { name: "غسالة", nameEn: "Washer", power: 500, defaultHours: 1 },
   { name: "ميكروويف", nameEn: "Microwave", power: 1000, defaultHours: 1 },
   { name: "غلاية", nameEn: "Kettle", power: 1500, defaultHours: 0.5 },
   { name: "تلفزيون", nameEn: "TV", power: 100, defaultHours: 5 },
   { name: "حاسوب", nameEn: "Laptop", power: 65, defaultHours: 6 },
   { name: "لمبة LED", nameEn: "LED Light", power: 10, defaultHours: 6 },
-  { name: "مضخة ماء", nameEn: "Water Pump", power: 750, defaultHours: 2 },
+  { name: "مضخة ماء", nameEn: "Water Pump", power: 750, defaultHours: 0.5 },
   { name: "مروحة", nameEn: "Fan", power: 75, defaultHours: 8 },
+  { 
+    name: "فرن كهربائي صغير", 
+    nameEn: "Electric Oven (Toaster)", 
+    power: 1200, 
+    defaultHours: 1 
+  },
   { name: "راوتر", nameEn: "Router", power: 15, defaultHours: 24 },
 ];
 
@@ -108,16 +113,34 @@ export function calculateEnergy(devices: Device[]): EnergyBreakdown {
 
 function maxSimultaneousLoad(devices: Device[]): number {
   let sum = 0;
+  
   for (const d of devices) {
-    let p = 0.3;
-    if (d.usageType === "night") p = 0.7;
-    else if (d.usageType === "mixed") p = (d.mixedRatio / 100) * 0.3 + (1 - d.mixedRatio / 100) * 0.7;
-    sum += d.power * p;
-  }
-  const totalPower = devices.reduce((s, d) => s + d.power, 0);
-  return Math.max(sum, totalPower * 0.2);
-}
+    let factor = 0;
+    
+    // 1. الأجهزة الليلية: تزامن عالي (إضاءة، تلفاز، ثلاجة ليلاً)
+    if (d.usageType === "night") {
+      factor = 0.8; 
+    } 
+    // 2. الأجهزة المختلطة: هنا نرفع النسبة لأن المكيف يدخل ضمنها
+    else if (d.usageType === "mixed") {
+      // بدلاً من المتوسط البسيط، نفترض أن الجزء النهاري من المختلط له تزامن أعلى قليلاً
+      // لأن المختلط غالباً يحتوي على ثلاجات ومكيفات
+      factor = 0.6; 
+    } 
+    // 3. الأجهزة النهارية الصرفة: تزامن منخفض (غسالة، مكواة، أدوات مطبخ)
+    else {
+      factor = 0.5;
+    }
 
+    sum += d.power * factor;
+  }
+
+  // قاعدة السلامة: لا يقل الحمل المتزامن عن 20% من الإجمالي أو مجموع الأحمال الكبيرة
+  const totalPower = devices.reduce((s, d) => s + d.power, 0);
+  
+  // تحسين: نأخذ القيمة الأكبر بين المجموع المحسوب و 40% من الإجمالي (لضمان وجود هامش للأحمال المستمرة)
+  return Math.max(sum, totalPower * 0.4);
+}
 export function estimatePVPower(devices: Device[], system: SystemSettings): number {
   const { totalEnergy } = calculateEnergy(devices);
   if (totalEnergy === 0) return 0;

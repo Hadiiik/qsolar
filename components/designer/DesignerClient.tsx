@@ -2,6 +2,8 @@
 import { useEffect, useState } from "react";
 import { AnimatePresence, motion, MotionConfig } from "framer-motion";
 import {
+  ArrowLeft,
+  ArrowRight,
   ChartLine,
   Plug,
   SlidersHorizontal,
@@ -129,57 +131,70 @@ export function DesignerClient() {
     { ar: "النتائج", en: "Results", Icon: ChartLine },
   ];
 
+  const BackIcon = dir === "rtl" ? ArrowRight : ArrowLeft;
+  const canGoBack = state.step > 0;
+
   return (
     <MotionConfig reducedMotion="user">
-      {/* الحاوية الرئيسية مقيدة بارتفاع الشاشة */}
       <div
         dir={dir}
         className="h-dvh flex flex-col bg-qsolar-bg text-qsolar-text overflow-hidden"
       >
-        <div className="mx-auto w-full max-w-md flex-1 flex flex-col min-h-0 pt-[env(safe-area-inset-top)]">
-          {/* StepNav ثابت أعلى */}
-          <nav className="shrink-0 grid grid-cols-4 gap-1 p-1.5 mx-4 my-2 bg-qsolar-surface-2 border border-qsolar-border rounded-lg">
-            {" "}
-            {steps.map((s, i) => {
-              const active = state.step === i;
-              const Icon = s.Icon;
-              return (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => goTo(i)}
-                  className="relative flex flex-col items-center gap-1 py-2 rounded-md touch-manipulation min-h-[56px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange focus-visible:ring-offset-2 focus-visible:ring-offset-qsolar-bg"
-                >
-                  {active && (
-                    <motion.span
-                      layoutId="step-pill"
-                      className="absolute inset-0 rounded-md bg-qsolar-orange/15"
-                      transition={{
-                        type: "spring",
-                        stiffness: 380,
-                        damping: 32,
-                      }}
-                    />
-                  )}
-                  <Icon
-                    size={20}
-                    weight={active ? "fill" : "regular"}
-                    className={`relative z-10 ${active ? "text-qsolar-orange" : "text-qsolar-muted"}`}
-                  />
-                  <span
-                    className={`relative z-10 text-[11px] font-medium leading-none ${active ? "text-qsolar-orange" : "text-qsolar-muted"}`}
+        {/* الحاوية الرئيسية: عرض كامل مع هوامش جانبية بسيطة */}
+        <div className="mx-auto w-full max-w-md flex-1 flex flex-col min-h-0 pt-[env(safe-area-inset-top)] px-3">
+          {/* شريط علوي أنحف وأشبه بـ Progress Bar */}
+          <div className="shrink-0 mt-4 mb-3 flex items-center gap-2">
+            {/* زر العودة — دائمًا موجود، غير مفعل في الخطوة الأولى */}
+            <button
+              type="button"
+              onClick={() => canGoBack && goTo(state.step - 1)}
+              disabled={!canGoBack}
+              aria-label={lang === "ar" ? "رجوع" : "Back"}
+              aria-disabled={!canGoBack}
+              className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors touch-manipulation focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-qsolar-orange ${
+                canGoBack
+                  ? "text-qsolar-muted hover:text-qsolar-orange hover:bg-qsolar-surface-2 cursor-pointer"
+                  : "text-qsolar-muted/30 cursor-not-allowed"
+              }`}
+            >
+              <BackIcon size={20} weight="bold" />
+            </button>
+
+            {/* التنقل بين الخطوات — تمييز الخطوة الحالية فقط */}
+            <div className="relative flex-1 h-9 flex bg-qsolar-surface-2 border border-qsolar-border rounded-lg p-1 overflow-hidden">
+              {/* الأزرار القابلة للنقر */}
+              {steps.map((s, i) => {
+                const active = state.step === i;
+                const Icon = s.Icon;
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    onClick={() => goTo(i)}
+                    aria-current={active ? "step" : undefined}
+                    className={`relative flex-1 flex items-center justify-center rounded-md touch-manipulation focus-visible:outline-none transition-colors duration-200 ${
+                      active ? "bg-qsolar-orange/15" : ""
+                    }`}
                   >
-                    {lang === "ar" ? s.ar : s.en}
-                  </span>
-                </button>
-              );
-            })}
-          </nav>
+                    <Icon
+                      size={18}
+                      weight={active ? "fill" : "regular"}
+                      className={`transition-colors duration-200 ${
+                        active
+                          ? "text-qsolar-orange"
+                          : "text-qsolar-muted hover:text-qsolar-text/70"
+                      }`}
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </div>
 
           {/* منطقة التمرير المخصصة */}
           <div
             data-scroll-area
-            className="flex-1 min-h-0 overflow-y-auto overscroll-contain px-4 pb-24"
+            className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-24"
             style={{ WebkitOverflowScrolling: "touch" }}
           >
             <AnimatePresence mode="wait">
@@ -224,8 +239,8 @@ export function DesignerClient() {
                     components={state.components}
                     system={state.system}
                     onEdit={() => goTo(0)}
-                    onSave={saveToHistory}
                     lang={lang}
+                    devices={state.devices}
                   />
                 )}
               </motion.div>

@@ -1,8 +1,6 @@
-
-markdown
 # QSolar Next-Gen — Project Snapshot
 
-> المرجع: DESIGN_RULES.md
+> المرجع: DESIGN_RULES.md (v2.1)
 
 ---
 
@@ -20,19 +18,34 @@ qsolar/
 │ │ ├── verify/
 │ │ │ ├── page.tsx
 │ │ │ └── [brand]/page.tsx
-│ │ ├── calculator/page.tsx
-│ │ ├── guide/page.tsx
-│ │ └── account/page.tsx
-│ └── api/verify/[brand]/route.ts
+│ │ ├── calculator/
+│ │ │ └── page.tsx
+│ │ ├── guide/
+│ │ │ └── page.tsx
+│ │ └── account/
+│ │ └── page.tsx
+│ └── api/
+│ └── verify/
+│ └── [brand]/
+│ └── route.ts
 ├── components/
 │ ├── layout/
 │ │ ├── BottomNav.tsx
 │ │ └── BottomNavItem.tsx
-│ └── verify/
-│ ├── BrandCard.tsx
-│ ├── SerialInput.tsx
-│ └── ResultCard.tsx
-└── lib/verification/
+│ ├── verify/
+│ │ ├── BrandCard.tsx
+│ │ ├── SerialInput.tsx
+│ │ └── ResultCard.tsx
+│ └── designer/
+│ ├── DesignerClient.tsx
+│ ├── primitives.tsx
+│ ├── DeviceStep.tsx
+│ ├── SettingsStep.tsx
+│ ├── ComponentsStep.tsx
+│ └── ResultsStep.tsx
+└── lib/
+├── designer.ts
+└── verification/
 ├── types.ts
 ├── registry.ts
 └── adapters/
