@@ -159,7 +159,7 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </h3>
           {result.message && (
             <p className="text-xs opacity-90 mt-0.5">
-              {MESSAGES[result.message]?.[locale] || result.message}
+              {MESSAGES[result.message]?.[locale] }
             </p>
           )}
         </div>
