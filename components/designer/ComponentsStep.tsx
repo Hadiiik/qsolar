@@ -5,7 +5,7 @@ import {
   Lightning,
   SolarPanel,
   Sparkle,
-  Spinner, // تأكد من استيراد Spinner إذا كانت متوفرة في المكتبة، أو استخدم SVG بسيط
+  Spinner,
 } from "@phosphor-icons/react";
 import {
   ComponentSettings,
@@ -24,6 +24,8 @@ import {
   SectionTitle,
   Segmented,
 } from "./primitives";
+// استيراد دالة الحفظ
+import { saveDesignToHistory } from "@/lib/db";
 
 type Lang = "ar" | "en";
 interface Props {
@@ -78,68 +80,83 @@ export function ComponentsStep({
           "Finalizing design & components...",
         ];
 
-   useEffect(() => {
-     if (!calculating) {
-       setProgress(0);
-       setCurrentStepIndex(0);
-       return;
-     }
+  useEffect(() => {
+    if (!calculating) {
+      setProgress(0);
+      setCurrentStepIndex(0);
+      return;
+    }
 
-     // محاكاة تقدم حقيقي وسلس
-     const totalDuration = 13000;
-     const intervalTime = 50;
-     const stepsCount = calculationSteps.length;
+    // محاكاة تقدم حقيقي وسلس
+    const totalDuration = 13000;
+    const intervalTime = 50;
+    const stepsCount = calculationSteps.length;
 
-     let startTime = Date.now();
+    let startTime = Date.now();
 
-     const timer = setInterval(() => {
-       const elapsed = Date.now() - startTime;
-       const initialBurstDuration = 1000;
-       const rawProgress =
-         elapsed < initialBurstDuration
-           ? (elapsed / initialBurstDuration) * 50
-           : 50 +
-             ((elapsed - initialBurstDuration) /
-               (totalDuration - initialBurstDuration)) *
-               49;
+    const timer = setInterval(() => {
+      const elapsed = Date.now() - startTime;
+      const initialBurstDuration = 1000;
+      const rawProgress =
+        elapsed < initialBurstDuration
+          ? (elapsed / initialBurstDuration) * 50
+          : 50 +
+            ((elapsed - initialBurstDuration) /
+              (totalDuration - initialBurstDuration)) *
+              49;
 
-       setProgress(rawProgress);
+      setProgress(rawProgress);
 
-       const stepIndex = Math.min(
-         Math.floor((rawProgress / 100) * stepsCount),
-         stepsCount - 1,
-       );
-       setCurrentStepIndex(stepIndex);
+      const stepIndex = Math.min(
+        Math.floor((rawProgress / 100) * stepsCount),
+        stepsCount - 1,
+      );
+      setCurrentStepIndex(stepIndex);
 
-       if (elapsed >= totalDuration) {
-         clearInterval(timer);
-         setProgress(100);
+      if (elapsed >= totalDuration) {
+        clearInterval(timer);
+        setProgress(100);
 
-         setTimeout(() => {
-           setCalculating(false);
-           onCalculate();
+        setTimeout(async () => {
+          setCalculating(false);
 
-           // --- الحل هنا: التمرير داخل الحاوية الداخلية ---
-           requestAnimationFrame(() => {
-             // نبحث عن العنصر الذي يحمل data-scroll-area داخل الصفحة
-             const scrollContainer =
-               document.querySelector("[data-scroll-area]");
-             if (scrollContainer) {
-               scrollContainer.scrollTo({
-                 top: 0,
-                 behavior: "smooth",
-               });
-             } else {
-               // حل احتياطي في حال لم يوجد العنصر (لا ينبغي أن يحدث)
-               window.scrollTo({ top: 0, behavior: "smooth" });
-             }
-           });
-         }, 400);
-       }
-     }, intervalTime);
+          // حفظ النتائج في قاعدة البيانات المحلية (IndexedDB)
+          await saveDesignToHistory(
+            { components, devices, system },
+            { estimatedPV, recPanel, recVoltage },
+          );
 
-     return () => clearInterval(timer);
-   }, [calculating, calculationSteps.length, onCalculate]);
+          onCalculate();
+
+          // --- التمرير داخل الحاوية الداخلية ---
+          requestAnimationFrame(() => {
+            const scrollContainer =
+              document.querySelector("[data-scroll-area]");
+            if (scrollContainer) {
+              scrollContainer.scrollTo({
+                top: 0,
+                behavior: "smooth",
+              });
+            } else {
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            }
+          });
+        }, 400);
+      }
+    }, intervalTime);
+
+    return () => clearInterval(timer);
+  }, [
+    calculating,
+    calculationSteps.length,
+    onCalculate,
+    components,
+    devices,
+    system,
+    estimatedPV,
+    recPanel,
+    recVoltage,
+  ]);
 
   const handleCalculate = () => {
     if (calculating) return;

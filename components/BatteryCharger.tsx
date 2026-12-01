@@ -13,9 +13,9 @@ import {
   Plug,
   ThermometerSimple,
 } from "@phosphor-icons/react";
+import { saveChargeToHistory } from "@/lib/db";
 
 // --- Logic Class ---
-
 class ChargerCalculator {
   static calculate(
     voltage: number,
@@ -28,14 +28,12 @@ class ChargerCalculator {
     efficiency: number,
     slowdown: number,
   ) {
-    // 1. Basic Energy Calculations
     const capacityKwh = (capacityAh * voltage) / 1000;
     const currentAh = (capacityAh * currentPercent) / 100;
     const targetAh = (capacityAh * targetPercent) / 100;
     const neededAh = Math.max(0, targetAh - currentAh);
     const neededEnergy = (neededAh * voltage) / 1000;
 
-    // 2. Current Limits
     const maxCurrentByPower = inverterMaxPower / voltage;
     const theoreticalMaxCurrent = Math.min(
       bmsMax,
@@ -43,24 +41,17 @@ class ChargerCalculator {
       maxCurrentByPower,
     );
 
-    // 3. Actual Charging Current (with slowdown factor)
-    // Slowdown is percentage (e.g., 10%), so we divide by 1.10
     const slowdownFactor = 1 + slowdown / 100;
     const actualChargeCurrent = theoreticalMaxCurrent / slowdownFactor;
 
-    // 4. Power Calculations
     const powerBeforeEfficiency = actualChargeCurrent * voltage;
     const powerAfterEfficiency = powerBeforeEfficiency * (efficiency / 100);
 
-    // 5. Time Calculation
-    // Time = Needed Ah / (Actual Current * Efficiency Factor)
-    // Note: Efficiency affects how much current actually stores energy
     let hoursNeeded = 0;
     if (actualChargeCurrent > 0 && neededAh > 0) {
       hoursNeeded = neededAh / (actualChargeCurrent * (efficiency / 100));
     }
 
-    // Format Time String
     let timeString = "";
     if (hoursNeeded <= 0 || neededAh <= 0) {
       timeString = "مكتمل";
@@ -95,7 +86,6 @@ class ChargerCalculator {
 }
 
 // --- UI Components ---
-
 const NumberInput = ({
   label,
   icon,
@@ -182,9 +172,7 @@ const SpecItem = ({ label, value, sub, highlight }: any) => (
 );
 
 // --- Main Page ---
-
 export default function BatteryChargerPage() {
-  // State
   const [voltage, setVoltage] = useState("48");
   const [capacity, setCapacity] = useState("200");
   const [currentPct, setCurrentPct] = useState(20);
@@ -199,7 +187,6 @@ export default function BatteryChargerPage() {
   const [result, setResult] = useState<any>(null);
   const [loading, setLoading] = useState(false);
 
-  // Derived Values for UI Feedback
   const estimatedKwh = useMemo(() => {
     const v = parseFloat(voltage) || 0;
     const c = parseFloat(capacity) || 0;
@@ -209,7 +196,7 @@ export default function BatteryChargerPage() {
   const handleCalculate = () => {
     if (!voltage || !capacity) return;
     setLoading(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       const res = ChargerCalculator.calculate(
         parseFloat(voltage),
         parseFloat(capacity),
@@ -223,6 +210,22 @@ export default function BatteryChargerPage() {
       );
       setResult(res);
       setLoading(false);
+
+      // حفظ النتائج محلياً
+      await saveChargeToHistory(
+        {
+          voltage: parseFloat(voltage),
+          capacity: parseFloat(capacity),
+          currentPct,
+          targetPct,
+          bmsMax,
+          invMaxCurr,
+          invMaxPow,
+          efficiency,
+          slowdown,
+        },
+        res,
+      );
     }, 400);
   };
 
@@ -230,7 +233,6 @@ export default function BatteryChargerPage() {
 
   return (
     <div className="h-dvh flex flex-col bg-qsolar-bg text-qsolar-text overflow-hidden relative">
-      {/* Floating Back Button */}
       <button
         onClick={() => (result ? resetForm() : window.history.back())}
         className="absolute top-6 right-6 z-50 w-10 h-10 flex items-center justify-center rounded-full bg-qsolar-surface border border-qsolar-border text-qsolar-text hover:bg-qsolar-surface-2 hover:border-qsolar-orange transition-all active:scale-95 shadow-lg"
@@ -239,10 +241,8 @@ export default function BatteryChargerPage() {
         <ArrowRight weight="bold" size={20} />
       </button>
 
-      {/* Single Scrollable Container */}
       <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-[calc(6rem+env(safe-area-inset-bottom))] pt-24 px-5">
         <div className="max-w-xl mx-auto space-y-6">
-          {/* Title */}
           {!result && (
             <div className="text-center space-y-1 mb-6 animate-in fade-in slide-in-from-top-4">
               <h1 className="text-2xl font-bold text-qsolar-text">وقت الشحن</h1>
@@ -252,12 +252,10 @@ export default function BatteryChargerPage() {
             </div>
           )}
 
-          {/* Input Form - Collapsible */}
           <div
             className={`transition-all duration-500 ease-in-out overflow-hidden ${result ? "max-h-0 opacity-0 hidden" : "max-h-[2000px] opacity-100"}`}
           >
             <div className="space-y-5">
-              {/* Basic Specs Card */}
               <div className="bg-qsolar-surface border border-qsolar-border rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="flex items-center gap-2 text-qsolar-orange font-bold text-sm mb-2">
                   <BatteryCharging weight="fill" size={16} />
@@ -313,7 +311,6 @@ export default function BatteryChargerPage() {
                 />
               </div>
 
-              {/* Advanced Settings Card */}
               <div className="bg-qsolar-surface border border-qsolar-border rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="flex items-center gap-2 text-qsolar-blue font-bold text-sm mb-2">
                   <ShieldCheck weight="fill" size={16} />
@@ -388,12 +385,10 @@ export default function BatteryChargerPage() {
             </div>
           </div>
 
-          {/* Result Card */}
           {result && (
             <div className="animate-in zoom-in-95 duration-500">
               <div className="bg-qsolar-surface border border-qsolar-border rounded-2xl overflow-hidden shadow-xl relative">
                 <div className="p-6 flex flex-col items-center">
-                  {/* Hero Result */}
                   <div className="relative mb-8 mt-2 flex flex-col items-center">
                     <div className="w-20 h-20 rounded-full bg-qsolar-orange/10 flex items-center justify-center mb-4 ring-4 ring-qsolar-orange/20">
                       <Timer
@@ -416,7 +411,6 @@ export default function BatteryChargerPage() {
                     )}
                   </div>
 
-                  {/* Specs Grid */}
                   <div className="w-full grid grid-cols-2 gap-3 mb-6">
                     <SpecItem
                       label="تيار الشحن الفعلي"
@@ -441,7 +435,6 @@ export default function BatteryChargerPage() {
                     />
                   </div>
 
-                  {/* Edit Action */}
                   <button
                     onClick={resetForm}
                     className="w-full py-3.5 rounded-xl border border-qsolar-border text-qsolar-text-secondary hover:text-qsolar-text hover:bg-qsolar-surface-2 transition-colors flex items-center justify-center gap-2 text-sm font-medium"

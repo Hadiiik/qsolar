@@ -5,6 +5,8 @@ qsolar/
 ├── next.config.mjs
 ├── tsconfig.json
 ├── package.json
+├── .env.local                         # (جديد) مفتاح Jinko العام
+│
 ├── public/
 │   └── ads/
 │       ├── ad-1.jpg
@@ -17,30 +19,33 @@ qsolar/
 │   ├── page.tsx                       # الرئيسية / لوحة التحكم
 │   │
 │   ├── main/
-│   │   ├── layout.tsx                 # BottomNav + safe-area
+│   │   ├── layout.tsx                 # BottomNav + safe-area + (معدل: إضافة BottomBounce)
 │   │   ├── page.tsx                   # Server wrapper
-│   │   ├── HomeClient.tsx             # ✅ الحاوية
+│   │   ├── HomeClient.tsx             # ✅ الحاوية (تتضمن الآن HistorySummary)
 │   │   │
 │   │   ├── verify/
 │   │   │   ├── page.tsx
-│   │   │   └── [brand]/page.tsx
+│   │   │   └── [brand]/page.tsx       # (معدل: إضافة قائمة الدول ودمج الرقم مع الدولة)
 │   │   │
 │   │   ├── calculator/                # ✅ Hub
 │   │   │   ├── page.tsx
 │   │   │   ├── CalculatorHub.tsx      # ⚠️ يحتاج إصلاح hydration (localStorage)
 │   │   │   ├── designer/page.tsx      # (نُقل من main/designer)
-│   │   │   ├── cable-sizer/page.tsx   # (نُقل من main/calculator القديم)
-│   │   │   └── battery-charger/page.tsx # (نُقل من main/charger)
+│   │   │   ├── cable-sizer/page.tsx   # (معدل: إضافة الحفظ في IndexedDB)
+│   │   │   └── battery-charger/page.tsx # (معدل: إضافة الحفظ في IndexedDB)
 │   │   │
 │   │   ├── guide/                     # ✅ دليل الأعطال
 │   │   │   ├── page.tsx
 │   │   │   └── GuideClient.tsx
 │   │   │
+│   │   ├── history/                   # (جديد) صفحة عرض السجل الكامل
+│   │   │   └── page.tsx
+│   │   │
 │   │   └── account/
 │   │       └── page.tsx
 │   │
 │   └── api/
-│       └── verify/[brand]/route.ts
+│       └── verify/[brand]/route.ts    # (معدل: استقبال النص المدموج SN, Country)
 │
 ├── components/
 │   ├── layout/
@@ -58,7 +63,13 @@ qsolar/
 │   ├── verify/
 │   │   ├── BrandCard.tsx
 │   │   ├── SerialInput.tsx
-│   │   └── ResultCard.tsx
+│   │   ├── ResultCard.tsx
+│   │   ├── CountrySelect.tsx          # (جديد) قائمة منسدلة مخصصة للبحث عن الدول
+│   │   └── HistorySummary.tsx         # (جديد) مكون ملخص السجل للصفحة الرئيسية
+│   │
+│   ├── ui/                            # (جديد) مكونات واجهة المستخدم العامة
+│   │   ├── PullToRefresh.tsx
+│   │   └── BottomBounce.tsx           # (جديد) تأثير الارتداد المطاطي السفلي (iOS)
 │   │
 │   ├── calculator/                    # ✅
 │   │   ├── HeroTool.tsx               # بلا gradient/رقم/badge
@@ -69,7 +80,7 @@ qsolar/
 │   │   ├── DesignerClient.tsx
 │   │   ├── DeviceStep.tsx
 │   │   ├── SettingsStep.tsx
-│   │   ├── ComponentsStep.tsx
+│   │   ├── ComponentsStep.tsx         # (معدل: إضافة الحفظ في IndexedDB)
 │   │   └── ResultsStep.tsx
 │   │
 │   ├── guide/                         # ✅
@@ -83,6 +94,7 @@ qsolar/
 │
 └── lib/
     ├── utils.ts
+    ├── db.ts                          # (جديد) إعداد IndexedDB (idb) للتحقق والتصميم والشحن والكابلات
     ├── calculator/
     │   └── tools.ts                   # HERO_TOOL, OTHER_TOOLS, UPCOMING_TOOLS
     ├── guide/
@@ -100,4 +112,5 @@ qsolar/
         └── adapters/
             ├── trina.ts
             ├── aiko.ts
+            ├── jinko.ts               # (جديد) معالج جينكو مع تشفير Web Crypto
             └── _template.ts

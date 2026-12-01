@@ -11,9 +11,9 @@ import {
   Lightning,
   PencilSimple,
 } from "@phosphor-icons/react";
+import { saveCableToHistory } from "@/lib/db";
 
 // --- Constants & Logic ---
-
 const STANDARD_AREAS = [
   1.5, 2.5, 4, 6, 10, 16, 25, 35, 50, 70, 95, 120, 150, 185, 240, 300, 400, 500,
   630,
@@ -23,12 +23,9 @@ type Material = "copper" | "aluminum";
 type VoltageDrop = "1" | "2" | "3" | "5";
 
 class CableCalculator {
-  // دالة لتقريب نصف القطر لأقرب قيمة "جميلة" (Integer or .5)
   static getSmartRadius(area: number): string {
     const exactRadius = Math.sqrt(area / Math.PI);
-    // التقريب لأقرب 0.5
     let rounded = Math.round(exactRadius * 2) / 2;
-    // إذا كان الرقم صحيحاً، نحذف الكسر العشري للتنظيف البصري
     if (rounded % 1 === 0) return rounded.toFixed(0);
     return rounded.toFixed(1);
   }
@@ -105,7 +102,6 @@ class CableCalculator {
 }
 
 // --- UI Components ---
-
 const NumberInput = ({
   label,
   icon,
@@ -155,7 +151,6 @@ const SegmentedControl = ({ options, value, onChange }: any) => (
 );
 
 // --- Main Page ---
-
 export default function CableSizerPage() {
   const [current, setCurrent] = useState("");
   const [distance, setDistance] = useState("");
@@ -170,7 +165,7 @@ export default function CableSizerPage() {
   const handleCalc = () => {
     if (!current || !distance || !voltage) return;
     setLoading(true);
-    setTimeout(() => {
+    setTimeout(async () => {
       const res = CableCalculator.calculate(
         parseFloat(current),
         parseFloat(distance),
@@ -181,6 +176,19 @@ export default function CableSizerPage() {
       );
       setResult(res);
       setLoading(false);
+
+      // حفظ النتائج محلياً
+      await saveCableToHistory(
+        {
+          current: parseFloat(current),
+          distance: parseFloat(distance),
+          voltage: parseFloat(voltage),
+          material,
+          temp: parseFloat(temp),
+          dropPercent: parseFloat(drop),
+        },
+        res,
+      );
     }, 400);
   };
 
@@ -190,7 +198,6 @@ export default function CableSizerPage() {
 
   return (
     <div className="h-dvh flex flex-col bg-qsolar-bg text-qsolar-text overflow-hidden relative">
-      {/* Floating Back Button */}
       <button
         onClick={() => (result ? resetForm() : window.history.back())}
         className="absolute top-6 right-6 z-50 w-10 h-10 flex items-center justify-center rounded-full bg-qsolar-surface border border-qsolar-border text-qsolar-text hover:bg-qsolar-surface-2 hover:border-qsolar-orange transition-all active:scale-95 shadow-lg"
@@ -199,10 +206,8 @@ export default function CableSizerPage() {
         <ArrowRight weight="bold" size={20} />
       </button>
 
-      {/* Single Scrollable Container */}
       <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain pb-10 pt-24 px-5">
         <div className="max-w-xl mx-auto space-y-6">
-          {/* Title Section */}
           {!result && (
             <div className="text-center space-y-1 mb-6 animate-in fade-in slide-in-from-top-4">
               <h1 className="text-2xl font-bold text-qsolar-text">
@@ -214,7 +219,6 @@ export default function CableSizerPage() {
             </div>
           )}
 
-          {/* Input Form - Collapsible */}
           <div
             className={`transition-all duration-500 ease-in-out overflow-hidden ${result ? "max-h-0 opacity-0 hidden" : "max-h-[1000px] opacity-100"}`}
           >
@@ -325,14 +329,11 @@ export default function CableSizerPage() {
             </div>
           </div>
 
-          {/* Result Card */}
           {result && (
             <div className="animate-in zoom-in-95 duration-500">
               <div className="bg-qsolar-surface border border-qsolar-border rounded-2xl overflow-hidden shadow-xl relative">
                 <div className="p-6 flex flex-col items-center">
-                  {/* THE HERO CIRCLE with Radius Line */}
                   <div className="relative mb-8 group mt-2">
-                    {/* Outer Glow */}
                     <div
                       className={`absolute inset-0 rounded-full blur-3xl opacity-20 scale-110 ${
                         result.status === "warning"
@@ -343,7 +344,6 @@ export default function CableSizerPage() {
                       }`}
                     />
 
-                    {/* The Cable Cross-Section Visual */}
                     <div
                       className={`w-48 h-48 rounded-full border-4 flex items-center justify-center relative bg-qsolar-bg shadow-inner ${
                         result.status === "warning"
@@ -353,7 +353,6 @@ export default function CableSizerPage() {
                             : "border-qsolar-green/50"
                       }`}
                     >
-                      {/* Inner Core Representation */}
                       <div
                         className={`w-40 h-40 rounded-full opacity-10 absolute ${
                           material === "copper"
@@ -362,12 +361,10 @@ export default function CableSizerPage() {
                         }`}
                       />
 
-                      {/* SVG for Radius Line */}
                       <svg
                         className="absolute inset-0 w-full h-full pointer-events-none"
                         viewBox="0 0 100 100"
                       >
-                        {/* Line from Center (50,50) to Right Edge (approx 92,50 considering border) */}
                         <line
                           x1="50"
                           y1="50"
@@ -378,14 +375,12 @@ export default function CableSizerPage() {
                           strokeDasharray="4 2"
                           className="text-qsolar-text opacity-60"
                         />
-                        {/* Dot at Center */}
                         <circle
                           cx="50"
                           cy="50"
                           r="2"
                           className="fill-qsolar-text opacity-80"
                         />
-                        {/* Dot at Edge */}
                         <circle
                           cx="92"
                           cy="50"
@@ -394,12 +389,10 @@ export default function CableSizerPage() {
                         />
                       </svg>
 
-                      {/* Label positioned along the radius line */}
                       <div className="absolute top-[42%] left-[65%] bg-qsolar-bg/90 px-1.5 py-0.5 rounded text-[9px] font-bold text-qsolar-text border border-qsolar-border/50 whitespace-nowrap">
                         r
                       </div>
 
-                      {/* Main Value Display */}
                       <div className="z-10 flex flex-col items-center -translate-y-3">
                         <span
                           className={`text-5xl font-bold tabular-nums tracking-tight ${
@@ -418,7 +411,6 @@ export default function CableSizerPage() {
                       </div>
                     </div>
 
-                    {/* Badge: Standard Area */}
                     <div className="absolute -bottom-4 left-1/2 -translate-x-1/2 bg-qsolar-surface-2 border border-qsolar-border px-4 py-1.5 rounded-full shadow-sm whitespace-nowrap flex items-center gap-2">
                       <span className="w-2 h-2 rounded-full bg-qsolar-orange"></span>
                       <span className="text-xs font-bold text-qsolar-text">
@@ -427,7 +419,6 @@ export default function CableSizerPage() {
                     </div>
                   </div>
 
-                  {/* Status Message */}
                   <div
                     className={`text-center mb-6 px-4 py-2.5 rounded-xl w-full border ${
                       result.status === "warning"
@@ -449,7 +440,6 @@ export default function CableSizerPage() {
                     </div>
                   </div>
 
-                  {/* Technical Specs Grid */}
                   <div className="w-full grid grid-cols-2 gap-px bg-qsolar-border rounded-xl overflow-hidden border border-qsolar-border mb-6">
                     <SpecItem
                       label="هبوط الجهد"
@@ -472,7 +462,6 @@ export default function CableSizerPage() {
                     />
                   </div>
 
-                  {/* Edit Action */}
                   <button
                     onClick={resetForm}
                     className="w-full py-3.5 rounded-xl border border-qsolar-border text-qsolar-text-secondary hover:text-qsolar-text hover:bg-qsolar-surface-2 transition-colors flex items-center justify-center gap-2 text-sm font-medium"

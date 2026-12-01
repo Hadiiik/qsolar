@@ -14,6 +14,21 @@ export function HeroTool({ tool }: Props) {
   const router = useRouter();
 
   function handleClick() {
+    window.localStorage.removeItem("qsolar.designer.history");
+
+    const designerState = window.localStorage.getItem("qsolar.designer.v1");
+    if (designerState) {
+      try {
+        const state = JSON.parse(designerState);
+        if (state && typeof state === "object" && "step" in state) {
+          state.step = 0;
+          window.localStorage.setItem("qsolar.designer.v1", JSON.stringify(state));
+        }
+      } catch {
+        // Ignore invalid stored JSON.
+      }
+    }
+    
     window.localStorage.setItem(LAST_TOOL_KEY, tool.id);
     router.push(tool.href);
   }

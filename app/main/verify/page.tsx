@@ -95,7 +95,7 @@ export default function VerifyPage() {
       <header className="sticky top-0 z-10 bg-qsolar-background px-6 pb-4 pt-6 shadow-sm shadow-qsolar-black/10">
         <div className="mb-4 flex flex-col gap-1">
           <h1 className="text-2xl font-bold text-qsolar-text">
-            {locale === "ar" ? "التحقق من الأصالة" : "Verify Authenticity"}
+            {locale === "ar" ? "الاستعلام عن  البيانات" : "Verify Authenticity"}
           </h1>
           <p className="text-sm text-qsolar-muted">
             {locale === "ar"

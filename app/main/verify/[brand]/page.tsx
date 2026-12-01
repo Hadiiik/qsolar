@@ -3,13 +3,21 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowRight, Spinner, ShieldCheck } from "@phosphor-icons/react";
+import {
+  ArrowRight,
+  Spinner,
+  ShieldCheck,
+  GlobeHemisphereWest,
+} from "@phosphor-icons/react";
 import { getAdapter } from "@/lib/verification/registry";
 import type { VerificationResult } from "@/lib/verification/types";
 import SerialInput, {
   type SerialInputHandle,
 } from "@/components/verify/SerialInput";
 import ResultCard from "@/components/verify/ResultCard";
+import { CountrySelect } from "@/components/CountrySelect";
+// 1. استيراد دالة الحفظ
+import { saveVerificationToHistory } from "@/lib/db";
 
 export default function VerifyBrandPage() {
   const params = useParams<{ brand: string }>();
@@ -19,10 +27,13 @@ export default function VerifyBrandPage() {
   const [serial, setSerial] = useState("");
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
+  const [countryCode, setCountryCode] = useState("SY");
+
   const inputRef = useRef<SerialInputHandle>(null);
   const abortRef = useRef<AbortController | null>(null);
 
-  // إلغاء أي طلب معلق عند مغادرة الصفحة
+  const isJinko = adapter?.id.toLowerCase() === "jinko";
+
   useEffect(() => {
     return () => abortRef.current?.abort();
   }, []);
@@ -39,11 +50,13 @@ export default function VerifyBrandPage() {
     setLoading(true);
     setResult(null);
 
+    const finalInput = isJinko ? `${value}, ${countryCode}` : value;
+
     try {
       const res = await fetch(`/api/v1/verify/${adapter.id}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ input: value }),
+        body: JSON.stringify({ input: finalInput }),
         signal: controller.signal,
       });
 
@@ -51,33 +64,45 @@ export default function VerifyBrandPage() {
         const errBody = (await res.json().catch(() => ({}))) as {
           message?: string;
         };
-        setResult({
+        const errorResult: VerificationResult = {
           status: "error",
           brand: adapter.name[locale],
           brandId: adapter.id,
           serial: value,
           timestamp: Date.now(),
           message: errBody.message ?? "NETWORK_ERROR",
-        });
+        };
+        setResult(errorResult);
+
+        // 2. حفظ الخطأ في السجل
+        await saveVerificationToHistory(errorResult);
         return;
       }
 
       const data = (await res.json()) as VerificationResult;
       setResult(data);
+
+      // 3. حفظ النتيجة الناجحة أو الفاشلة في السجل
+      await saveVerificationToHistory(data);
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
-      setResult({
+
+      const networkErrorResult: VerificationResult = {
         status: "error",
         brand: adapter.name[locale],
         brandId: adapter.id,
         serial: value,
         timestamp: Date.now(),
         message: "NETWORK_ERROR",
-      });
+      };
+      setResult(networkErrorResult);
+
+      // حفظ خطأ الشبكة أيضاً
+      await saveVerificationToHistory(networkErrorResult);
     } finally {
       setLoading(false);
     }
-  }, [adapter, serial, loading, locale]);
+  }, [adapter, serial, loading, locale, isJinko, countryCode]);
 
   if (!adapter) {
     return (
@@ -113,8 +138,8 @@ export default function VerifyBrandPage() {
           </h1>
           <p className="text-caption text-qsolar-muted">
             {locale === "ar"
-              ? "التحقق من الأصالة"
-              : "Authenticity verification"}
+              ? "فحص الأصالة والبيانات"
+              : "Verify Authenticity & Data"}
           </p>
         </div>
       </header>
@@ -134,16 +159,42 @@ export default function VerifyBrandPage() {
             setSerial(v);
             if (result) setResult(null);
           }}
-          placeholder={locale === "ar" ? "مثال: TSM-XXXXXX" : "e.g. TSM-XXXXXX"}
+          placeholder={
+            locale === "ar" ? "أدخل الرقم التسلسلي" : "Enter serial number"
+          }
           disabled={loading}
           label={adapter.inputLabel[locale]}
           hint={adapter.inputHint?.[locale]}
         />
 
+        {/* قائمة اختيار الدولة المخصصة */}
+        {isJinko && (
+          <div className="flex flex-col gap-2">
+            <div className="flex flex-col px-1 gap-0.5">
+              <label className="flex items-center gap-2 text-body-sm font-medium text-qsolar-text">
+                <GlobeHemisphereWest size={18} className="text-qsolar-muted" />
+                {locale === "ar" ? "دولة الشحن" : "Destination Country"}
+              </label>
+              <span className="text-caption text-qsolar-muted mr-6">
+                {locale === "ar"
+                  ? "الدولة التي تم بيع أو شحن الألواح إليها"
+                  : "The country the panels were sold or shipped to"}
+              </span>
+            </div>
+
+            <CountrySelect
+              value={countryCode}
+              onChange={setCountryCode}
+              disabled={loading}
+              locale={locale}
+            />
+          </div>
+        )}
+
         <button
           type="submit"
           disabled={loading || !serial.trim()}
-          className="flex h-12 items-center justify-center gap-2 rounded-md bg-qsolar-orange px-6 text-body font-semibold text-qsolar-bg transition-colors duration-200 ease-ios hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 touch-manipulation"
+          className="flex h-12 items-center justify-center gap-2 rounded-md bg-qsolar-orange px-6 text-body font-semibold text-qsolar-bg transition-colors duration-200 ease-ios hover:brightness-110 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-40 touch-manipulation mt-2"
         >
           {loading ? (
             <>

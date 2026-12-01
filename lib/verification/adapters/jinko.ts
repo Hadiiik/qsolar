@@ -1,14 +1,6 @@
 import type { BrandAdapter, VerificationResult } from "../types";
 
-const PUBLIC_KEY_PEM = `-----BEGIN PUBLIC KEY-----
-MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEApPOdw5sFBuVaTISFtGW6
-eyEM482svT4PsJUZN9oy63QhP4CZ9I7nRqmsmL/SL+7yHffYZ84yXbdFvLJFfJ/z
-6a80V5eIMBubBCF20Ada4sOI8XL6+GrFW4rcTnDifp49FZfYZhwJYwtLcwtCqIee
-0r1Gjnwbdkh9EOgWCH/z84dVrVgpNgAyDEfEJL+Kx6BDem8yH1+czP/hut2fF4t6
-uW8QhpendOviaXJgLpy6buGgV7zt+SDJpsTTDzf3IRpzwg82USVUSa+IlMrT78Lt
-f6Suc7Q+kLLJfrD+Y3vZQWcr61q7sXGFShzP3LYJu4CjZa4afHmOaUNvZxFsx8n2
-IwIDAQAB
------END PUBLIC KEY-----`;
+const PUBLIC_KEY_PEM = process.env.JINKO_PUBLIC_KEY?.replace(/\\n/g, "\n") || ""
 
 // دالة مساعدة لتحويل Base64 إلى ArrayBuffer
 function base64ToArrayBuffer(base64: string): ArrayBuffer {
@@ -45,8 +37,8 @@ async function encryptJinkoPayload(payloadObj: object): Promise<string> {
     ["encrypt"]
   );
 
-  // 2. توليد مفتاح AES (16 بايت بدلاً من 12) و IV (12 بايت)
-  const aesKeyRaw = crypto.getRandomValues(new Uint8Array(16)); // <--- التعديل هنا (16)
+  // 2. توليد مفتاح AES (16 بايت) و IV (12 بايت)
+  const aesKeyRaw = crypto.getRandomValues(new Uint8Array(16)); 
   const iv = crypto.getRandomValues(new Uint8Array(12));
 
   // 3. تشفير البيانات بـ AES-GCM
@@ -102,14 +94,16 @@ export const jinkoAdapter: BrandAdapter = {
   productType: "panel",
   inputLabel: { ar: "الرقم التسلسلي", en: "Serial Number" },
   inputHint: { 
-    ar: "أدخل الرقم التسلسلي (اختياري: أضف رمز الدولة بعد فاصلة، مثل SN, PL)", 
-    en: "Enter Serial Number (optional: add country code after comma, e.g., SN, PL)" 
+    ar: "أدخل الرقم التسلسلي", 
+    en: "Enter Serial Number" 
   },
 
   async verify(input, signal): Promise<VerificationResult> {
+    // استخراج الرقم التسلسلي والدولة (إذا تم إرسالها مدمجة)
     const parts = input.split(",").map(p => p.trim());
     const serial = parts[0];
-    const countryCode = parts[1] ? parts[1].toUpperCase() : "PL"; // سوريا كافتراضي
+    // إذا لم تكن الدولة ممررة، نستخدم سوريا (SY) كافتراضي
+    const countryCode = parts[1] ? parts[1].toUpperCase() : "SY"; 
 
     const base: VerificationResult = {
       status: "error",
@@ -125,7 +119,7 @@ export const jinkoAdapter: BrandAdapter = {
     }
 
     try {
-      // 1. تشفير البيانات (دالة غير متزامنة الآن)
+      // 1. تشفير البيانات
       const encryptedData = await encryptJinkoPayload({ sn: serial, countryCode });
 
       // 2. إرسال الطلب لـ Jinko
@@ -144,7 +138,7 @@ export const jinkoAdapter: BrandAdapter = {
 
       const result = await response.json();
 
-      // 3. ترجمة النتيجة
+      // 3. ترجمة النتيجة إلى الشكل الموحد
       if (result.code === "success" && result.data) {
         return {
           ...base,
@@ -157,7 +151,7 @@ export const jinkoAdapter: BrandAdapter = {
             "العميل": result.data.zkehu || "N/A",
             "رقم العميل": result.data.kunnr || "N/A",
           },
-          raw: result
+          raw: result // الاحتفاظ بالبيانات الأصلية للتصحيح
         };
       } else {
         return {

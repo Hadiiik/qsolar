@@ -14,7 +14,7 @@ import BottomNavItem from "@/components/layout/BottomNavItem";
 const TABS = [
   { href: "/main", label: "الرئيسية", icon: House },
   { href: "/main/verify", label: "التحقق", icon: SealCheck },
-  { href: "/main/calculator", label: "الحاسبة", icon: Calculator },
+  { href: "/main/calculator", label: "الأدوات", icon: Calculator },
   { href: "/main/guide", label: "الأعطال", icon: BookOpen },
   { href: "/main/account", label: "الحساب", icon: User },
 ] as const;
@@ -40,7 +40,7 @@ export default function BottomNav() {
     <nav
       role="navigation"
       aria-label="التنقل الرئيسي"
-      className="fixed inset-x-0 bottom-0 z-50 border-t border-white/10 bg-[rgba(28,28,30,0.85)] shadow-[0_-8px_24px_rgba(0,0,0,0.4)] backdrop-blur-xl backdrop-saturate-150"
+      className="fixed inset-x-0 bottom-0 z-40 border-t border-white/10 bg-[rgba(28,28,30,0.85)] shadow-[0_-8px_24px_rgba(0,0,0,0.4)] backdrop-blur-xl backdrop-saturate-150"
       style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <ul className="mx-auto flex h-nav max-w-lg items-stretch px-2">
