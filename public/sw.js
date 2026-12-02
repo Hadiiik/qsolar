@@ -63,6 +63,9 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.startsWith("/_next/webpack-hmr")) {
     return;
   }
+  if (!url.origin.includes(self.location.hostname) && url.origin !== "null") {
+    return;
+  }
 
   event.respondWith(handleRequest(request));
 });
