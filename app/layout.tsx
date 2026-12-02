@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { IBM_Plex_Sans_Arabic } from "next/font/google";
-import BottomNav from "@/components/layout/BottomNav";
 import "./globals.css";
+import RegisterSW from "@/components/RegisterSW";
 
 const plexArabic = IBM_Plex_Sans_Arabic({
   subsets: ["arabic", "latin"],
@@ -29,6 +29,7 @@ export default function RootLayout({
   return (
     <html lang="ar" dir="rtl" className={plexArabic.variable}>
       <body className="font-[family-name:var(--font-plex-arabic)] antialiased">
+        <RegisterSW/>
         {children}
       </body>
     </html>

@@ -55,18 +55,7 @@ export function ActivationCard({
         </p>
       )}
 
-      <button
-        type="button"
-        onClick={onActivate}
-        className="w-full h-11 rounded-md bg-qsolar-orange text-qsolar-bg
-                   font-semibold text-body-sm
-                   active:scale-[0.98] transition-transform duration-150
-                   focus-visible:ring-2 focus-visible:ring-qsolar-orange
-                   focus-visible:ring-offset-2 focus-visible:ring-offset-qsolar-bg
-                   touch-manipulation"
-      >
-        تفعيل نسخة جديدة
-      </button>
+      
     </div>
   );
 }

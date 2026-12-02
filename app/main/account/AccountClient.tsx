@@ -1,11 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import {
   ShareNetwork,
   Star,
   ChatCircleDots,
+  EnvelopeSimple,
   Translate,
   Info,
   DownloadSimple,
@@ -23,25 +23,31 @@ import { HistorySummary } from "@/components/home/HistorySummary";
 import { copyToClipboard, getDeviceInfo } from "@/lib/account/device";
 import { ActivationCard } from "@/components/account/ActivationCard";
 import Toast from "@/components/account/Toast";
-import { clearVerificationHistory, clearDesignHistory, clearChargeHistory, clearCableHistory } from "@/lib/db";
+import {
+  clearVerificationHistory,
+  clearDesignHistory,
+  clearChargeHistory,
+  clearCableHistory,
+} from "@/lib/db";
 
-
-const ACTIVATION_KEY = "qsolar.activation.code";
 const APP_VERSION = "2.2";
-const APP_URL = typeof window !== "undefined" ? window.location.origin : "";
+const APP_URL = typeof window !== "undefined" ? window.location.origin+"/landing" : "";
 
-export function AccountClient() {
-  const router = useRouter();
-  const [code, setCode] = useState<string>("");
+interface AccountClientProps {
+  userName: string; // اسم صاحب الحساب
+  activationCode: string; // كود التفعيل الحالي
+  onActivate?: (newCode: string) => void; // دالة لتحديث الكود في الأب (عبر API مثلاً)
+}
+
+export function AccountClient({
+  userName,
+  activationCode,
+  onActivate,
+}: AccountClientProps) {
   const [toast, setToast] = useState("");
   const [activateOpen, setActivateOpen] = useState(false);
   const [confirmClearHistory, setConfirmClearHistory] = useState(false);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
-
-  useEffect(() => {
-    const saved = window.localStorage.getItem(ACTIVATION_KEY);
-    if (saved) setCode(saved);
-  }, []);
 
   function showToast(msg: string) {
     setToast(msg);
@@ -49,14 +55,27 @@ export function AccountClient() {
   }
 
   async function handleCopyCode() {
-    const ok = await copyToClipboard(code);
-    showToast(ok ? "تم نسخ الكود" : "تعذر النسخ");
-  }
+    const textToCopy = activationCode || "QSOL-XXXX-XXXX";
+    let ok = await copyToClipboard(textToCopy);
 
-  function handleActivate(newCode: string) {
-    window.localStorage.setItem(ACTIVATION_KEY, newCode);
-    setCode(newCode);
-    showToast("تم التفعيل");
+    // بديل للمتصفحات أو البيئات التي لا تسمح بوصول Clipboard API
+    if (!ok) {
+      try {
+        const textarea = document.createElement("textarea");
+        textarea.value = textToCopy;
+        textarea.setAttribute("readonly", "");
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        ok = document.execCommand("copy");
+        document.body.removeChild(textarea);
+      } catch {
+        ok = false;
+      }
+    }
+
+    showToast(ok ? "تم نسخ الكود" : "تعذر النسخ");
   }
 
   async function handleShare() {
@@ -126,65 +145,39 @@ export function AccountClient() {
   }
 
   async function handleClearHistory() {
-    // TODO: clearHistory() من lib/db
     await Promise.all([
-          clearVerificationHistory(),
-          clearDesignHistory(),
-          clearChargeHistory(),
-          clearCableHistory(),
-        ]);
+      clearVerificationHistory(),
+      clearDesignHistory(),
+      clearChargeHistory(),
+      clearCableHistory(),
+    ]);
     showToast("تم مسح السجل");
     window.location.reload();
-    
-    
   }
 
   function handleClearAll() {
-    // TODO: clearAll() من lib/db
-    window.localStorage.removeItem(ACTIVATION_KEY);
-    setCode("");
-    showToast("تم مسح كل البيانات");
+    // TODO: مسح البيانات من السيرفر إذا لزم الأمر
+    window.localStorage.clear(); // مثال فقط
+    showToast("تم مسح كل البيانات المحلية");
+    window.location.reload();
   }
 
   return (
     <div className="h-dvh flex flex-col bg-qsolar-bg">
-      <button
-        type="button"
-        onClick={() => router.push("/main")}
-        aria-label="رجوع"
-        className="absolute top-[calc(env(safe-area-inset-top)+16px)] start-4 z-40
-                   w-11 h-11 flex items-center justify-center rounded-full
-                   bg-qsolar-surface-2/90 backdrop-blur-sm border border-qsolar-border
-                   active:scale-95 transition-transform duration-150
-                   focus-visible:ring-2 focus-visible:ring-qsolar-orange
-                   focus-visible:ring-offset-2 focus-visible:ring-offset-qsolar-bg
-                   touch-manipulation"
-      >
-        <svg width="20" height="20" viewBox="0 0 20 20" fill="none">
-          <path
-            d="M12 4L6 10L12 16"
-            stroke="currentColor"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            className="text-qsolar-text"
-          />
-        </svg>
-      </button>
-
       <div
         data-scroll-area
         className="flex-1 min-h-0 overflow-y-auto overscroll-contain
-                   px-4 pt-[calc(env(safe-area-inset-top)+64px)]
+                   px-4 pt-[calc(env(safe-area-inset-top)+16px)]
                    pb-[calc(env(safe-area-inset-bottom)+5rem)]"
       >
         <div className="space-y-6 max-w-2xl mx-auto">
-          <h1 className="text-h1 text-qsolar-text">الحساب</h1>
+          <h1 className="text-2xl font-bold text-qsolar-text">الحساب</h1>
 
-          <IdentityCard name="مهندس ميداني" status="active" expiresAt="2027" />
+          {/* تمرير الاسم والبيانات من الـ Props */}
+          <IdentityCard name={userName} status="active" expiresAt="2027" />
 
           <ActivationCard
-            code={code || "QSOL-XXXX-XXXX"}
+            code={activationCode || "QSOL-XXXX-XXXX"}
             onCopy={handleCopyCode}
             onActivate={() => setActivateOpen(true)}
           />
@@ -195,16 +188,21 @@ export function AccountClient() {
               label="مشاركة التطبيق"
               onClick={handleShare}
             />
-            <SettingRow
+            {/* <SettingRow
               icon={Star}
               label="تقييم التطبيق"
               onClick={() => {
                 window.open(APP_URL, "_blank", "noopener");
               }}
-            />
+            /> */}
             <SettingRow
               icon={ChatCircleDots}
               label="الدعم الفني"
+              onClick={handleSupport}
+            />
+            <SettingRow
+              icon={EnvelopeSimple}
+              label="تواصل مع المطور"
               onClick={handleSupport}
             />
             <SettingRow
@@ -215,7 +213,9 @@ export function AccountClient() {
             />
             <SettingRow icon={Info} label="الإصدار" value={`v${APP_VERSION}`} />
           </SectionCard>
+
           <HistorySummary />
+
           <SectionCard title="البيانات">
             <SettingRow
               icon={DownloadSimple}
@@ -245,10 +245,11 @@ export function AccountClient() {
         </div>
       </div>
 
+      {/* تمرير الكود الحالي للمودال */}
       <ActivationSheet
         open={activateOpen}
         onClose={() => setActivateOpen(false)}
-        onSubmit={handleActivate}
+        currentCode={activationCode}
       />
 
       <ConfirmSheet

@@ -1,108 +1,90 @@
 "use client";
 
-import { useState } from "react";
-import { X } from "@phosphor-icons/react";
+import { useState, useEffect } from "react";
+import { Copy, Check } from "@phosphor-icons/react";
 
 interface Props {
   open: boolean;
   onClose: () => void;
-  onSubmit: (code: string) => void;
+  currentCode: string; // استقبال الكود الحالي من الأب
 }
 
-export function ActivationSheet({ open, onClose, onSubmit }: Props) {
-  const [value, setValue] = useState("");
-  const [error, setError] = useState("");
+export function ActivationSheet({ open, onClose, currentCode }: Props) {
+  const [copied, setCopied] = useState(false);
+
+  // إعادة تعيين حالة النسخ عند إغلاق المودال
+  useEffect(() => {
+    if (!open) {
+      setCopied(false);
+    }
+  }, [open]);
 
   if (!open) return null;
 
-  function handleSubmit() {
-    const trimmed = value.trim();
-    if (trimmed.length < 8) {
-      setError("الكود قصير جداً");
-      return;
+  const handleCopy = async () => {
+    try {
+      await navigator.clipboard.writeText(currentCode);
+      setCopied(true);
+
+      // إعادة الأيقونة لشكلها الأصلي بعد ثانيتين
+      setTimeout(() => {
+        setCopied(false);
+      }, 2000);
+    } catch (err) {
+      console.error("فشل النسخ", err);
     }
-    onSubmit(trimmed);
-    setValue("");
-    setError("");
-    onClose();
-  }
+  };
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60"
+      className="fixed inset-0 z-[100] flex items-center justify-center bg-black/60 backdrop-blur-sm"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="w-full max-w-md rounded-t-xl bg-qsolar-surface-2
-                   border-t border-x border-qsolar-border-strong
-                   p-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] space-y-4"
+        className="w-full max-w-xs mx-4 rounded-2xl bg-qsolar-surface-2
+                   border border-qsolar-border-strong p-6 space-y-4 shadow-2xl"
       >
-        <div className="flex items-center justify-between">
-          <h2 className="text-h3 text-qsolar-text">تفعيل نسخة جديدة</h2>
+        <div className="text-center space-y-1">
+          <h3 className="text-h3 text-qsolar-text">كود التفعيل الحالي</h3>
+          <p className="text-body-sm text-qsolar-text-secondary">
+            استخدم هذا الكود لتفعيل التطبيق على جهاز آخر
+          </p>
+        </div>
+
+        {/* حقل عرض الكود مع زر النسخ */}
+        <div
+          className="relative group flex items-center justify-between bg-qsolar-bg 
+                     border border-qsolar-border rounded-xl px-4 py-3 cursor-pointer
+                     active:scale-[0.98] transition-transform duration-150"
+          onClick={handleCopy}
+        >
+          <code className="font-mono text-lg text-qsolar-orange font-bold tracking-wider dir-ltr">
+            {currentCode || "لا يوجد كود مفعل"}
+          </code>
+
           <button
             type="button"
-            onClick={onClose}
-            aria-label="إغلاق"
-            className="w-9 h-9 flex items-center justify-center rounded-md
-                       active:bg-white/5 touch-manipulation"
+            aria-label={copied ? "تم النسخ" : "نسخ الكود"}
+            className="p-2 rounded-lg hover:bg-white/5 transition-colors"
           >
-            <X size={18} weight="bold" className="text-qsolar-muted" />
+            {copied ? (
+              <Check size={24} weight="bold" className="text-green-500" />
+            ) : (
+              <Copy
+                size={24}
+                weight="bold"
+                className="text-qsolar-muted group-hover:text-qsolar-orange transition-colors"
+              />
+            )}
           </button>
         </div>
 
-        <div className="space-y-2">
-          <label
-            htmlFor="activation-code"
-            className="text-caption text-qsolar-text-secondary"
-          >
-            أدخل كود التفعيل
-          </label>
-          <input
-            id="activation-code"
-            type="text"
-            inputMode="text"
-            autoComplete="off"
-            value={value}
-            onChange={(e) => {
-              setValue(e.target.value);
-              setError("");
-            }}
-            placeholder="QSOL-XXXX-XXXX"
-            dir="ltr"
-            className="w-full h-12 rounded-md bg-qsolar-bg
-                       border border-qsolar-border px-4
-                       text-body text-qsolar-text font-mono tabular-nums
-                       placeholder:text-qsolar-muted
-                       focus:outline-none focus:border-qsolar-orange
-                       focus:ring-2 focus:ring-qsolar-orange/30
-                       touch-manipulation"
-          />
-          {error && <p className="text-caption text-qsolar-red">{error}</p>}
-        </div>
-
-        <div className="flex gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="flex-1 h-12 rounded-md bg-white/5 text-qsolar-text
-                       active:scale-[0.98] transition-transform duration-150
-                       focus-visible:ring-2 focus-visible:ring-qsolar-orange
-                       touch-manipulation"
-          >
-            إلغاء
-          </button>
-          <button
-            type="button"
-            onClick={handleSubmit}
-            className="flex-1 h-12 rounded-md bg-qsolar-orange text-qsolar-bg font-semibold
-                       active:scale-[0.98] transition-transform duration-150
-                       focus-visible:ring-2 focus-visible:ring-qsolar-orange
-                       touch-manipulation"
-          >
-            تفعيل
-          </button>
-        </div>
+        {copied && (
+          <p className="text-center text-xs text-green-500 animate-in fade-in slide-in-from-bottom-1">
+            تم نسخ الكود بنجاح
+          </p>
+        )}
       </div>
     </div>
   );

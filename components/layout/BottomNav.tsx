@@ -1,7 +1,7 @@
 "use client";
 
-import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useState, useTransition, useEffect } from "react";
 import {
   House,
   SealCheck,
@@ -21,19 +21,25 @@ const TABS = [
 
 export default function BottomNav() {
   const pathname = usePathname();
-  const [activeHref, setActiveHref] = useState<string>(pathname);
+  const router = useRouter();
+  const [isPending, startTransition] = useTransition();
+  const [navigatingHref, setNavigatingHref] = useState<string | null>(null);
 
+  // إيقاف حالة التنقل عند اكتمال التحميل
   useEffect(() => {
-    setActiveHref(pathname);
-  }, [pathname]);
-
-  const isTabActive = (href: string) => {
-    // الرئيسية: تطابق دقيق /main أو /main/
-    if (href === "/main") {
-      return activeHref === "/main" || activeHref === "/main/";
+    if (!isPending) {
+      setNavigatingHref(null);
     }
-    // الباقي: تطابق أو مسار فرعي
-    return activeHref === href || activeHref.startsWith(href + "/");
+  }, [isPending]);
+
+  const handleNavClick = (href: string) => {
+    // منع الضغط المتكرر على نفس الصفحة
+    if (navigatingHref === href) return;
+
+    setNavigatingHref(href);
+    startTransition(() => {
+      router.push(href);
+    });
   };
 
   return (
@@ -44,16 +50,31 @@ export default function BottomNav() {
       style={{ paddingBottom: "var(--safe-bottom)" }}
     >
       <ul className="mx-auto flex h-nav max-w-lg items-stretch px-2">
-        {TABS.map((tab) => (
-          <BottomNavItem
-            key={tab.href}
-            href={tab.href}
-            label={tab.label}
-            icon={tab.icon}
-            isActive={isTabActive(tab.href)}
-            onActivate={() => setActiveHref(tab.href)}
-          />
-        ))}
+        {TABS.map((tab) => {
+          // منطق دقيق لتحديد الصفحة النشطة
+          let isActive = false;
+          if (tab.href === "/main") {
+            // الرئيسية تكون نشطة فقط إذا كان المسار /main أو /main/ بالضبط
+            isActive = pathname === "/main" || pathname === "/main/";
+          } else {
+            // الصفحات الفرعية تكون نشطة إذا بدأ المسار بها
+            isActive = pathname.startsWith(tab.href);
+          }
+
+          const isNavigatingToThis = navigatingHref === tab.href;
+
+          return (
+            <BottomNavItem
+              key={tab.href}
+              href={tab.href}
+              label={tab.label}
+              icon={tab.icon}
+              isActive={isActive}
+              isNavigating={isNavigatingToThis}
+              onActivate={() => handleNavClick(tab.href)}
+            />
+          );
+        })}
       </ul>
     </nav>
   );

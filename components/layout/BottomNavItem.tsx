@@ -9,7 +9,8 @@ type Props = {
   label: string;
   icon: Icon;
   isActive: boolean;
-  onActivate: () => void; // ⚡ جديد
+  isNavigating: boolean;
+  onActivate: () => void;
 };
 
 export default function BottomNavItem({
@@ -17,17 +18,27 @@ export default function BottomNavItem({
   label,
   icon: Icon,
   isActive,
+  isNavigating,
   onActivate,
 }: Props) {
+  // اللون الهدف: برتقالي إذا نشط أو قيد التنقل، وإلا رمادي
+  const targetColor =
+    isActive || isNavigating
+      ? "var(--qsolar-orange, #FF8A00)"
+      : "var(--qsolar-muted, #8E8E93)";
+
   return (
     <li className="flex-1">
       <Link
         href={href}
-        onClick={onActivate} // ⚡ يُفعّل فوراً قبل التنقل
+        onClick={(e) => {
+          e.preventDefault();
+          onActivate();
+        }}
         aria-current={isActive ? "page" : undefined}
         className="group relative flex h-full select-none flex-col items-center justify-center gap-1 touch-manipulation"
       >
-        {/* iOS highlight */}
+        {/* iOS highlight effect */}
         <motion.span
           aria-hidden
           className="absolute left-1/2 top-1/2 h-12 w-14 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/0"
@@ -35,15 +46,31 @@ export default function BottomNavItem({
           transition={{ duration: 0.12 }}
         />
 
-        {/* الأيقونة */}
+        {/* الأيقونة — نبضة لون بين البرتقالي والأبيض أثناء التنقل */}
         <motion.span
-          animate={{ scale: isActive ? 1.05 : 1 }}
+          animate={{
+            scale: isActive ? 1.05 : 1,
+            color: isNavigating
+              ? ["#FF8A00", "#FFFFFF", "#FF8A00"] // نبضة برتقالي → أبيض → برتقالي
+              : targetColor,
+          }}
           whileTap={{ scale: 0.92 }}
-          transition={{ duration: 0.2, ease: [0.2, 0, 0, 1] }}
-          className={`relative z-10 flex items-center justify-center ${
-            isActive ? "text-qsolar-orange" : "text-qsolar-muted"
-          }`}
-          style={{ transition: "color 200ms cubic-bezier(0.2,0,0,1)" }}
+          transition={
+            isNavigating
+              ? {
+                  color: {
+                    duration: 1.6,
+                    repeat: Infinity,
+                    ease: "easeInOut",
+                    times: [0, 0.5, 1],
+                  },
+                }
+              : {
+                  duration: 0.2,
+                  ease: [0.2, 0, 0, 1],
+                }
+          }
+          className="relative z-10 flex items-center justify-center h-6 w-6"
         >
           <Icon size={22} weight={isActive ? "fill" : "regular"} />
         </motion.span>

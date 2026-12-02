@@ -1,0 +1,32 @@
+{
+  "name": "QSolar - مساعد مهندسي الطاقة الشمسية",
+  "short_name": "QSolar",
+  "description": "أدوات ميدانية متقدمة لمهندسي وفنيي الطاقة الشمسية: حسابات، تحقق، وأدلة أعطال.",
+  "start_url": "/main",
+  "display": "standalone",
+  "background_color": "#0E0E10",
+  "theme_color": "#0E0E10",
+  "orientation": "portrait-primary",
+  "dir": "rtl",
+  "lang": "ar",
+  "categories": ["productivity", "utilities", "business"],
+  "icons": [
+    {
+      "src": "/icons/icon-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/icon-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "/icons/apple-touch-icon.png",
+      "sizes": "180x180",
+      "type": "image/png"
+    }
+  ]
+}
