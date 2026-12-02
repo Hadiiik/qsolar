@@ -6,6 +6,7 @@ const OFFLINE_URL = "/offline.html"; // تأكد من وجود هذه الصفح
 // المسارات التي نريد تخزينها للعمل أوفلاين (نفس قائمة OfflineWarmer)
 const PRECACHE_URLS = [
   "/",
+  "/manifest.json",
   "/main",
   "/main/verify",
   "/main/verify/trina",

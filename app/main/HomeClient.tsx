@@ -19,7 +19,7 @@ export function HomeClient() {
       >
         <div className="space-y-8 max-w-2xl mx-auto">
           <Greeting />
-          <AdBanner />
+          {/* <AdBanner /> */}
           <ResumeCard />
           <QuickActions />
           <ToolsGrid />
