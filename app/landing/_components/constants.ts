@@ -1,6 +1,6 @@
 // DESIGN-EXCEPTION: landing page uses root scroll (marketing page, not app shell)
 
-export const WHATSAPP_NUMBER = "963XXXXXXXXX"; // TODO: ضع رقم الدعم الفني الحقيقي
+export const WHATSAPP_NUMBER = "352681523130"; // TODO: ضع رقم الدعم الفني الحقيقي
 export const WHATSAPP_MESSAGE = encodeURIComponent(
   "السلام عليكم، أرغب في الحصول على كود تفعيل QSolar Next-Gen (عرض $32 بدلاً من $50)."
 );

@@ -176,6 +176,25 @@ export default function LandingPage() {
             تشخيص، تحقق، وكل شيء دون إنترنت.
           </p>
 
+          <a
+            href="https://qaddour-group.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center justify-center gap-2 hover:opacity-80 transition-opacity cursor-pointer"
+          >
+            <span className="relative w-6 h-6 shrink-0">
+              <Image
+                src="/qaddourgrouplogo.png"
+                alt="Qaddour Group Logo"
+                fill
+                className="object-contain"
+              />
+            </span>
+            <span className="text-xs font-medium text-qsolar-text-secondary tracking-wide">
+              A Qaddour Group Enterprises Product
+            </span>
+          </a>
+
           {/* Primary CTA */}
           <div className="pt-1">
             <InstallButton />
@@ -309,6 +328,24 @@ export default function LandingPage() {
             </a>
             .
           </p>
+          <a
+            href="https://qaddour-group.vercel.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group inline-flex items-center justify-center gap-2 hover:opacity-80 transition-opacity cursor-pointer mt-2"
+          >
+            <span className="relative w-6 h-6 shrink-0">
+              <Image
+                src="/qaddourgrouplogo.png"
+                alt="Qaddour Group Logo"
+                fill
+                className="object-contain"
+              />
+            </span>
+            <span className="text-xs font-medium text-qsolar-text-secondary tracking-wide">
+              A Qaddour Group Enterprises Product
+            </span>
+          </a>
           <p className="text-caption text-qsolar-muted tabular-nums">
             © 2026 QSolar
           </p>

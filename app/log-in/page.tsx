@@ -121,7 +121,7 @@ export default function ActivationPage() {
   const handleWhatsAppSupport = () => {
     // تضمين معرف الجهاز في رسالة الواتساب ليسهل على الدعم التحقق منه
     const message = `مرحباً فريق الدعم، أواجه مشكلة في التفعيل.}`;
-    const url = `https://wa.me/966500000000?text=${encodeURIComponent(message)}`;
+    const url = `https://wa.me/352681523130?text=${encodeURIComponent(message)}`;
     window.open(url, "_blank");
   };
 

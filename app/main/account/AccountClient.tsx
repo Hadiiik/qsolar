@@ -101,7 +101,7 @@ export function AccountClient({
     const ok = await copyToClipboard(message);
     showToast(ok ? "تم نسخ معلومات الدعم" : "تعذر النسخ");
     window.open(
-      "https://wa.me/966000000000?text=" + encodeURIComponent(message),
+      "https://wa.me/352681523130?text=" + encodeURIComponent(message),
       "_blank",
       "noopener",
     );
