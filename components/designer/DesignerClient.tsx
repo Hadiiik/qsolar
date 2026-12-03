@@ -81,6 +81,12 @@ export function DesignerClient() {
     setState(loadState());
   }, []);
   useEffect(() => {
+    document.querySelector<HTMLElement>("[data-scroll-area]")?.scrollTo({
+      top: 0,
+      behavior: "instant",
+    });
+  }, [state?.step]);
+  useEffect(() => {
     if (state) localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   }, [state]);
   useEffect(() => {

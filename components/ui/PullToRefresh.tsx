@@ -22,11 +22,32 @@ function detectPlatform(): "ios" | "android" {
   return /Safari/.test(ua) && !/Chrome/.test(ua) ? "ios" : "android";
 }
 
-/* ============================================================
- *  Q Logo — يُرسم تدريجياً، لا يدور أبداً
- *  البول (circle) يُرسم من 0% إلى 78%
- *  الذيل (tail) يُرسم من 78% إلى 100%
- * ============================================================ */
+/**
+ * يرجع أعلى قيمة scrollTop فعلية في الصفحة:
+ * - window إن كانت هي التي تسكرول
+ * - أو أقرب سلف قابل للسكرول
+ * - أو أي عنصر لديه scrollTop > 0 (fallback)
+ */
+function getScrollTop(startEl: HTMLElement | null): number {
+  if (typeof window === "undefined") return 0;
+
+  const winTop = window.scrollY || document.documentElement.scrollTop || 0;
+  if (winTop > 0) return winTop;
+
+  let node: HTMLElement | null = startEl;
+  while (node && node !== document.body) {
+    if (node.scrollTop > 0) return node.scrollTop;
+    node = node.parentElement;
+  }
+
+  // fallback: أي عنصر في الصفحة لديه scrollTop > 0
+  const all = document.querySelectorAll<HTMLElement>("*");
+  for (const n of all) {
+    if (n.scrollTop > 0) return n.scrollTop;
+  }
+  return 0;
+}
+
 function QMark({
   size = 26,
   strokeWidth = 3,
@@ -49,7 +70,6 @@ function QMark({
       fill="none"
       style={{ overflow: "visible", display: "block" }}
     >
-      {/* بول Q عريض وواضح */}
       <circle
         cx="12"
         cy="11"
@@ -63,7 +83,6 @@ function QMark({
         transform="rotate(45 12 11)"
         style={{ transition: "stroke 0.35s ease" }}
       />
-      {/* ذيل مائل وثقيل يعطي طابع ستايلايزد وبولد */}
       <line
         x1="16.2"
         y1="15.2"
@@ -77,7 +96,6 @@ function QMark({
         strokeDashoffset={1 - tailProgress}
         style={{ transition: "stroke 0.35s ease" }}
       />
-      {/* رأس الذيل الصغير يعزّز وضوح حرف Q */}
       {tailProgress > 0.35 && (
         <circle
           cx="20.8"
@@ -91,7 +109,6 @@ function QMark({
   );
 }
 
-/* ==================== iOS Indicator ==================== */
 function IosIndicator({
   state,
   progress,
@@ -143,7 +160,6 @@ function IosIndicator({
   );
 }
 
-/* ==================== Android Indicator ==================== */
 function AndroidIndicator({
   state,
   progress,
@@ -188,7 +204,6 @@ function AndroidIndicator({
         className="absolute inset-0"
         style={{ overflow: "visible" }}
       >
-        {/* حلقة الخلفية */}
         <circle
           cx="18"
           cy="18"
@@ -198,7 +213,6 @@ function AndroidIndicator({
           strokeWidth="2"
         />
 
-        {/* حلقة تقدّم تحددية أثناء السحب */}
         {!isRefreshing && !isCompleted && (
           <circle
             cx="18"
@@ -215,7 +229,6 @@ function AndroidIndicator({
           />
         )}
 
-        {/* حلقة Material غير محددة أثناء التحديث — تدور الحلقة فقط، لا Q */}
         {isRefreshing && (
           <motion.circle
             cx="18"
@@ -232,7 +245,6 @@ function AndroidIndicator({
           />
         )}
 
-        {/* حلقة نجاح كاملة */}
         {isCompleted && (
           <circle
             cx="18"
@@ -247,7 +259,6 @@ function AndroidIndicator({
         )}
       </svg>
 
-      {/* شعار Q — يتنفّس فقط، لا يدور */}
       <motion.div
         animate={
           isRefreshing
@@ -284,35 +295,70 @@ export default function PullToRefresh({
   const startY = useRef<number | null>(null);
   const currentY = useRef(0);
   const isRefreshing = useRef(false);
+  const containerRef = useRef<HTMLDivElement>(null);
 
   const resolvedPlatform = useMemo(
     () => (platform === "auto" ? detectPlatform() : platform),
     [platform],
   );
 
-  // منع pull-to-refresh الافتراضي للمتصفح
+  // منع pull-to-refresh الافتراضي للمتصفح فقط عند السحب للأسفل من أعلى الصفحة
   useEffect(() => {
-    const preventDefault = (e: TouchEvent) => {
-      if (state === "pulling" || state === "ready") e.preventDefault();
+    const el = containerRef.current;
+    if (!el) return;
+
+    const onTouchMove = (e: TouchEvent) => {
+      if (startY.current === null || isRefreshing.current) return;
+
+      const scrollTop = getScrollTop(el);
+      if (scrollTop > 0) return;
+
+      const deltaY = e.touches[0].clientY - startY.current;
+      if (deltaY > 0) e.preventDefault();
     };
-    document.addEventListener("touchmove", preventDefault, { passive: false });
-    return () => document.removeEventListener("touchmove", preventDefault);
-  }, [state]);
+
+    el.addEventListener("touchmove", onTouchMove, { passive: false });
+    return () => el.removeEventListener("touchmove", onTouchMove);
+  }, []);
 
   const handleTouchStart = useCallback((e: React.TouchEvent) => {
-    if (window.scrollY === 0 && !isRefreshing.current) {
+    const scrollTop = getScrollTop(containerRef.current);
+    if (scrollTop <= 0 && !isRefreshing.current) {
       startY.current = e.touches[0].clientY;
-      setState("pulling");
+      currentY.current = 0;
+    } else {
+      startY.current = null;
     }
   }, []);
 
   const handleTouchMove = useCallback(
     (e: React.TouchEvent) => {
-      if (startY.current === null || state === "refreshing") return;
-      const deltaY = e.touches[0].clientY - startY.current;
-      if (deltaY <= 0) return;
+      if (isRefreshing.current) return;
 
-      // مقاومة أسّية ناعمة
+      // ← تحقق حاسم: إذا لم نكن في الأعلى، ألغِ السحب
+      const scrollTop = getScrollTop(containerRef.current);
+      if (scrollTop > 0) {
+        if (startY.current !== null) {
+          startY.current = null;
+          currentY.current = 0;
+          setPullDistance(0);
+          setState("idle");
+        }
+        return;
+      }
+
+      if (startY.current === null) return;
+
+      const deltaY = e.touches[0].clientY - startY.current;
+
+      if (deltaY <= 0) {
+        if (pullDistance > 0) {
+          setPullDistance(0);
+          setState("idle");
+        }
+        return;
+      }
+
       const adjusted = Math.min(
         maxPull,
         maxPull * (1 - Math.exp(-deltaY / maxPull)),
@@ -325,9 +371,11 @@ export default function PullToRefresh({
         navigator.vibrate?.([20]);
       } else if (adjusted < threshold && state === "ready") {
         setState("pulling");
+      } else if (adjusted < threshold && state === "idle") {
+        setState("pulling");
       }
     },
-    [state, threshold, maxPull],
+    [state, threshold, maxPull, pullDistance],
   );
 
   const finishRefresh = useCallback(() => {
@@ -340,9 +388,16 @@ export default function PullToRefresh({
   }, []);
 
   const handleTouchEnd = useCallback(async () => {
-    if (startY.current === null) return;
+    // ← التحقق الحاسم: لا تحديث إلا إذا كنا في أعلى الصفحة الآن
+    const scrollTop = getScrollTop(containerRef.current);
+    const canRefresh = scrollTop <= 0;
 
-    if (currentY.current >= threshold && !isRefreshing.current) {
+    if (
+      startY.current !== null &&
+      currentY.current >= threshold &&
+      canRefresh &&
+      !isRefreshing.current
+    ) {
       isRefreshing.current = true;
       setState("refreshing");
       setPullDistance(threshold);
@@ -375,13 +430,16 @@ export default function PullToRefresh({
 
   return (
     <div
+      ref={containerRef}
       className="relative overflow-hidden"
       onTouchStart={handleTouchStart}
       onTouchMove={handleTouchMove}
       onTouchEnd={handleTouchEnd}
-      style={{ touchAction: "pan-y" }}
+      style={{
+        touchAction: "pan-y",
+        overscrollBehaviorY: "contain",
+      }}
     >
-      {/* ===== المؤشر ===== */}
       <AnimatePresence>
         {isActive && (
           <motion.div
@@ -401,7 +459,6 @@ export default function PullToRefresh({
         )}
       </AnimatePresence>
 
-      {/* ===== المحتوى ===== */}
       <motion.div
         animate={{ y: pullDistance }}
         transition={{ type: "spring", stiffness: 340, damping: 36, mass: 0.65 }}

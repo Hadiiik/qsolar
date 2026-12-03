@@ -39,8 +39,8 @@ export default function MainLayout({
   return (
     <>
       <OfflineWarmer />
-      <PullToRefresh threshold={100} maxPull={200}>
-        <BottomBounce maxBounce={120}>
+      {/* <PullToRefresh threshold={100} maxPull={200}> */}
+        {/* <BottomBounce maxBounce={120}> */}
           <main
             className="min-h-dvh bg-qsolar-bg"
             style={{
@@ -49,8 +49,8 @@ export default function MainLayout({
           >
             {children}
           </main>
-        </BottomBounce>
-      </PullToRefresh>
+        {/* </BottomBounce> */}
+      {/* </PullToRefresh> */}
       <BottomNav />
     </>
   );

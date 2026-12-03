@@ -56,7 +56,7 @@ export function GuideClient() {
 
   return (
     <div
-      className="h-dvh flex flex-col bg-qsolar-bg
+      className="h-dvh flex flex-col overflow-x-hidden bg-qsolar-bg
             [&_button]:transition-transform [&_button]:duration-100
             [&_button]:shadow-[0_3px_0_rgba(0,0,0,0.18)]
             [&_button:active]:translate-y-[2px] [&_button:active]:scale-[0.97]"
@@ -64,7 +64,7 @@ export function GuideClient() {
       {/* حاوية التمرير الوحيدة */}
       <div
         data-scroll-area
-        className="flex-1 min-h-0 overflow-y-auto overscroll-contain
+        className="flex-1 min-h-0 overflow-x-hidden overflow-y-auto overscroll-contain
                    px-6 pt-[env(safe-area-inset-top)]
                    pb-[calc(env(safe-area-inset-bottom)+5rem)]"
       >
