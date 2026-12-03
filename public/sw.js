@@ -1,6 +1,6 @@
 // public/sw.js
 
-const CACHE_NAME = "qsolar-v1";
+const CACHE_NAME = "qsolar-v2";
 const OFFLINE_URL = "/offline.html";
 
 // ✅ تخزين الصفحات العامة فقط التي لا تتطلب مصادقة
