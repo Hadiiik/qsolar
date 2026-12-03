@@ -8,6 +8,7 @@ import {
   Spinner,
   ShieldCheck,
   GlobeHemisphereWest,
+  Barcode, // أيقونة الماسح
 } from "@phosphor-icons/react";
 import { getAdapter } from "@/lib/verification/registry";
 import type { VerificationResult } from "@/lib/verification/types";
@@ -16,8 +17,8 @@ import SerialInput, {
 } from "@/components/verify/SerialInput";
 import ResultCard from "@/components/verify/ResultCard";
 import { CountrySelect } from "@/components/CountrySelect";
-// 1. استيراد دالة الحفظ
 import { saveVerificationToHistory } from "@/lib/db";
+import BarcodeScannerModal from "@/components/verify/BarcodeScannerModal";
 
 export default function VerifyBrandPage() {
   const params = useParams<{ brand: string }>();
@@ -28,6 +29,9 @@ export default function VerifyBrandPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [countryCode, setCountryCode] = useState("SY");
+  
+  // حالة للتحكم في ظهور الماسح
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
 
   const inputRef = useRef<SerialInputHandle>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -73,16 +77,12 @@ export default function VerifyBrandPage() {
           message: errBody.message ?? "NETWORK_ERROR",
         };
         setResult(errorResult);
-
-        // 2. حفظ الخطأ في السجل
         await saveVerificationToHistory(errorResult);
         return;
       }
 
       const data = (await res.json()) as VerificationResult;
       setResult(data);
-
-      // 3. حفظ النتيجة الناجحة أو الفاشلة في السجل
       await saveVerificationToHistory(data);
     } catch (err) {
       if ((err as Error).name === "AbortError") return;
@@ -96,13 +96,15 @@ export default function VerifyBrandPage() {
         message: "NETWORK_ERROR",
       };
       setResult(networkErrorResult);
-
-      // حفظ خطأ الشبكة أيضاً
       await saveVerificationToHistory(networkErrorResult);
     } finally {
       setLoading(false);
     }
   }, [adapter, serial, loading, locale, isJinko, countryCode]);
+
+  const handleScanResult = (scannedSerial: string) => {
+    setSerial(scannedSerial);
+  };
 
   if (!adapter) {
     return (
@@ -165,6 +167,18 @@ export default function VerifyBrandPage() {
           disabled={loading}
           label={adapter.inputLabel[locale]}
           hint={adapter.inputHint?.[locale]}
+          
+          endAdornment={
+            <button
+              type="button"
+              onClick={() => setIsScannerOpen(true)}
+              disabled={loading}
+              className="p-1.5 text-qsolar-muted transition-colors hover:text-qsolar-orange"
+              aria-label="مسح الباركود"
+            >
+              <Barcode size={22} weight="fill" />
+            </button>
+          }
         />
 
         {/* قائمة اختيار الدولة المخصصة */}
@@ -218,6 +232,13 @@ export default function VerifyBrandPage() {
           onRetry={result.status === "error" ? runVerify : undefined}
         />
       )}
+
+      {/* مكون الماسح */}
+      <BarcodeScannerModal
+        isOpen={isScannerOpen}
+        onClose={() => setIsScannerOpen(false)}
+        onScan={handleScanResult}
+      />
     </div>
   );
 }

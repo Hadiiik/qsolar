@@ -1,6 +1,6 @@
 "use client";
 
-import { forwardRef, useImperativeHandle, useRef } from "react";
+import { forwardRef, useImperativeHandle, useRef, ReactNode } from "react";
 import { Clipboard, Barcode } from "@phosphor-icons/react";
 
 type Props = {
@@ -11,6 +11,8 @@ type Props = {
   disabled?: boolean;
   label: string;
   hint?: string;
+  // 1. إضافة خاصية جديدة للعناصر المخصصة في نهاية الحقل
+  endAdornment?: ReactNode;
 };
 
 export type SerialInputHandle = {
@@ -18,7 +20,16 @@ export type SerialInputHandle = {
 };
 
 const SerialInput = forwardRef<SerialInputHandle, Props>(function SerialInput(
-  { value, onChange, onPaste, placeholder, disabled, label, hint },
+  {
+    value,
+    onChange,
+    onPaste,
+    placeholder,
+    disabled,
+    label,
+    hint,
+    endAdornment,
+  },
   ref,
 ) {
   const inputRef = useRef<HTMLInputElement>(null);
@@ -50,8 +61,11 @@ const SerialInput = forwardRef<SerialInputHandle, Props>(function SerialInput(
       </label>
 
       <div className="flex items-stretch gap-2">
-        <div className="flex flex-1 items-center gap-2 rounded-md border border-qsolar-border-strong bg-qsolar-surface px-3 transition-colors duration-200 focus-within:border-qsolar-orange focus-within:ring-2 focus-within:ring-qsolar-orange/30">
-          <Barcode size={20} className="shrink-0 text-qsolar-muted" />
+        {/* حاوية حقل الإدخال */}
+        <div className="relative flex flex-1 items-center rounded-md border border-qsolar-border-strong bg-qsolar-surface px-3 transition-colors duration-200 focus-within:border-qsolar-orange focus-within:ring-2 focus-within:ring-qsolar-orange/30">
+          {/* أيقونة الباركود الثابتة على اليسار */}
+          <Barcode size={20} className="shrink-0 text-qsolar-muted ml-2" />
+
           <input
             ref={inputRef}
             id="serial-input"
@@ -65,10 +79,19 @@ const SerialInput = forwardRef<SerialInputHandle, Props>(function SerialInput(
             onChange={(e) => onChange(e.target.value)}
             disabled={disabled}
             placeholder={placeholder}
-            className="h-12 w-full bg-transparent text-body text-qsolar-text placeholder:text-qsolar-muted focus:outline-none disabled:opacity-40"
+            // إضافة padding لليمين لضمان عدم تداخل النص مع الزر المخصص
+            className="h-12 w-full bg-transparent pr-10 pl-2 text-body text-qsolar-text placeholder:text-qsolar-muted focus:outline-none disabled:opacity-40"
           />
+
+          {/* 2. عرض العنصر المخصص (زر الماسح) إذا تم تمريره */}
+          {endAdornment && (
+            <div className="absolute right-2 top-1/2 -translate-y-1/2">
+              {endAdornment}
+            </div>
+          )}
         </div>
 
+        {/* زر اللصق الخارجي */}
         <button
           type="button"
           onClick={handlePasteClick}
