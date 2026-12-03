@@ -42,7 +42,8 @@ function getScrollTop(startEl: HTMLElement | null): number {
 
   // fallback: أي عنصر في الصفحة لديه scrollTop > 0
   const all = document.querySelectorAll<HTMLElement>("*");
-  for (const n of all) {
+  for (let i = 0; i < all.length; i++) {
+    const n = all[i];
     if (n.scrollTop > 0) return n.scrollTop;
   }
   return 0;

@@ -1,71 +1,47 @@
 // public/sw.js
 
 const CACHE_NAME = "qsolar-v1";
-const OFFLINE_URL = "/offline.html"; // تأكد من وجود هذه الصفحة أو احذف السطر إذا لم تكن موجودة
+const OFFLINE_URL = "/offline.html";
 
-// المسارات التي نريد تخزينها للعمل أوفلاين (نفس قائمة OfflineWarmer)
+// ✅ تخزين الصفحات العامة فقط التي لا تتطلب مصادقة
 const PRECACHE_URLS = [
-  "/",
+  "/", // صفحة الدخول / التوجيه
   "/manifest.json",
-  "/main",
-  "/main/verify",
-  "/main/verify/trina",
-  "/main/verify/aiko",
-  "/main/verify/longi",
-  "/main/verify/jinko",
-  "/main/calculator",
-  "/main/calculator/designer",
-  "/main/calculator/cable-sizer",
-  "/main/calculator/battery-charger",
-  "/main/guide",
-  "/main/account",
-  "/main/history",
   "/offline.html",
+  // ⛔ تمت إزالة جميع مسارات /main/* لأنها محمية وستفشل التخزين المسبق
 ];
 
-// 1. تثبيت الـ Service Worker وتخزين المسارات الأساسية
 self.addEventListener("install", (event) => {
   event.waitUntil(
     caches.open(CACHE_NAME).then((cache) => {
       return cache.addAll(PRECACHE_URLS);
     }),
   );
-  self.skipWaiting(); // تفعيل النسخة الجديدة فوراً
+  self.skipWaiting();
 });
 
-// 2. تنظيف الكاش القديم عند التحديث
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
-        keys.map((key) => {
-          if (key !== CACHE_NAME) {
-            return caches.delete(key);
-          }
-        }),
-      );
-    }),
+    caches
+      .keys()
+      .then((keys) =>
+        Promise.all(
+          keys.map((key) => (key !== CACHE_NAME ? caches.delete(key) : null)),
+        ),
+      ),
   );
-  self.clients.claim(); // السيطرة على الصفحات المفتوحة فوراً
+  self.clients.claim();
 });
 
-// 3. اعتراض الطلبات (Fetch Strategy)
 self.addEventListener("fetch", (event) => {
   const { request } = event;
   const url = new URL(request.url);
 
-  // ⛔ استثناء 1: تجاهل طلبات API تماماً (Network Only)
-  if (url.pathname.startsWith("/api/")) {
+  // ⛔ استثناءات الطلبات الخارجية والـ API والتطوير
+  if (url.pathname.startsWith("/api/")) return;
+  if (url.pathname.startsWith("/_next/webpack-hmr")) return;
+  if (!url.origin.includes(self.location.hostname) && url.origin !== "null")
     return;
-  }
-
-  // ⛔ استثناء 2: تجاهل طلبات التطوير مثل Hot Module Replacement
-  if (url.pathname.startsWith("/_next/webpack-hmr")) {
-    return;
-  }
-  if (!url.origin.includes(self.location.hostname) && url.origin !== "null") {
-    return;
-  }
 
   event.respondWith(handleRequest(request));
 });
@@ -74,38 +50,35 @@ async function handleRequest(request) {
   const cache = await caches.open(CACHE_NAME);
 
   try {
-    // ✅ استراتيجية: الكاش أولاً (Cache First)
-    // نحاول جلب الملف من الكاش أولاً لأقصى سرعة
+    // استراتيجية: الكاش أولاً للسرعة القصوى
     const cachedResponse = await cache.match(request);
 
     if (cachedResponse) {
-      // إذا وجدنا نسخة في الكاش، نرجعها فوراً
-      // وفي الخلفية نقوم بتحديث الكاش إذا كان هناك اتصال (Stale While Revalidate مبسط)
+      // تحديث خفي في الخلفية إذا كان هناك اتصال
       fetch(request)
         .then((networkResponse) => {
           if (networkResponse && networkResponse.status === 200) {
-            cache.put(request, networkResponse.clone());
+            cache.put(request, networkResponse.clone()).catch(() => {});
           }
         })
-        .catch(() => {}); // تجاهل أخطاء الشبكة في الخلفية
+        .catch(() => {});
 
       return cachedResponse;
     }
 
-    // إذا لم يكن موجوداً في الكاش، نجلبه من الشبكة
+    // جلب من الشبكة إذا لم يوجد في الكاش
     const networkResponse = await fetch(request);
 
-    // تخزين الاستجابة الجديدة إذا كانت ناجحة
+    // تخزين الاستجابة الناجحة فقط
     if (networkResponse && networkResponse.status === 200) {
-      // لا نخزن صفحات الخطأ أو الاستجابات الغريبة
-      cache.put(request, networkResponse.clone());
+      if (new URL(request.url).origin === self.location.origin) {
+        cache.put(request, networkResponse.clone());
+      }
     }
 
     return networkResponse;
   } catch (error) {
-    // ❌ فشل الاتصال ولا يوجد كاش
-
-    // إذا كان الطلب عبارة عن تصفح صفحة (Navigation)، نعرض صفحة أوفلاين
+    // عند الفشل التام (أوفلاين + لا كاش)
     if (
       request.mode === "navigate" ||
       request.headers.get("accept")?.includes("text/html")
@@ -114,15 +87,10 @@ async function handleRequest(request) {
       if (offlinePage) return offlinePage;
     }
 
-    // في الحالات الأخرى، نعيد خطأ بسيط
-    return new Response("Offline", {
-      status: 503,
-      statusText: "Service Unavailable",
-    });
+    return new Response("Offline", { status: 503 });
   }
 }
 
-// التعامل مع رسائل القفز من الانتظار (من كود التسجيل في Next.js)
 self.addEventListener("message", (event) => {
   if (event.data && event.data.type === "SKIP_WAITING") {
     self.skipWaiting();
