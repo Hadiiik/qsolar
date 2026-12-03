@@ -21,12 +21,42 @@ body {
   color: #FAFAFA;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: contain;
+
+  /* ✅ منع التكبير والتصغير باللمس على iOS */
+  touch-action: pan-x pan-y;
+  -webkit-text-size-adjust: 100%;
+  /* منع تكبير النص التلقائي عند تدوير الشاشة */
 }
-
-
 
 * {
   -webkit-tap-highlight-color: transparent;
+  /* ✅ منع تحديد ونسخ النص عالمياً */
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+  /* ✅ منع التكبير بالنقر المزدوج */
+  touch-action: manipulation;
+}
+
+/* السماح بتحديد النص والنسخ داخل حقول الإدخال فقط */
+input[type="text"],
+input[type="tel"],
+input[type="email"],
+input[type="number"],
+input[type="search"],
+input[type="date"],
+input[type="time"],
+input[type="datetime-local"],
+textarea,
+[contenteditable="true"],
+.selectable {
+  -webkit-user-select: text !important;
+  -moz-user-select: text !important;
+  -ms-user-select: text !important;
+  user-select: text !important;
+  /* التأكد من أن حقول الإدخال لا تزال قابلة للتكبير إذا لزم الأمر للكتابة */
+  touch-action: pan-x pan-y;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -45,7 +75,7 @@ body {
   -webkit-overflow-scrolling: touch;
 }
 
-/* منع pull-to-refresh الافتراضي في iOS */
+/* دعم ملء الشاشة الكامل على iOS */
 @supports (-webkit-touch-callout: none) {
   body {
     height: -webkit-fill-available;
@@ -53,8 +83,6 @@ body {
 }
 
 @layer utilities {
-
-  /* إخفاء شريط التمرير أفقياً */
   .scrollbar-none::-webkit-scrollbar {
     display: none;
   }
@@ -63,12 +91,10 @@ body {
     scrollbar-width: none;
   }
 
-  /* تمرير سلس — يُستخدم فقط على حاوية البانر (ليس عالمياً) */
   .scroll-smooth {
     scroll-behavior: smooth;
   }
 
-  /* احترام prefers-reduced-motion */
   @media (prefers-reduced-motion: reduce) {
     .scroll-smooth {
       scroll-behavior: auto;

@@ -22,7 +22,6 @@ export default function ActivationPage() {
     "idle" | "loading" | "error" | "success"
   >("idle");
   const [errorMsg, setErrorMsg] = useState("");
-  const [canPaste, setCanPaste] = useState(false);
 
   // 1. جلب بصمة الجهاز عند تحميل الصفحة
   useEffect(() => {
@@ -41,45 +40,10 @@ export default function ActivationPage() {
 
     initFingerprint();
 
-    // التحقق المبدئي من الحافظة
-    checkClipboardPermission();
-
     return () => {
       isMounted = false;
     };
   }, []);
-
-  // دالة مساعدة للتحقق من صلاحية الحافظة
-  const checkClipboardPermission = async () => {
-    try {
-      if (navigator.clipboard && navigator.permissions) {
-        const permissionStatus = await navigator.permissions.query({
-          name: "clipboard-read" as PermissionName,
-        });
-
-        const updatePasteState = () => {
-          navigator.clipboard
-            .readText()
-            .then((text) => {
-              setCanPaste(Boolean(text && text.length > 0));
-            })
-            .catch(() => setCanPaste(false));
-        };
-
-        if (permissionStatus.state === "granted") {
-          updatePasteState();
-        } else if (permissionStatus.state === "prompt") {
-          // في حالة الطلب، نحاول القراءة وإذا قبل المستخدم سيتم التحديث
-          updatePasteState();
-        }
-
-        // مراقبة تغيير الصلاحية
-        permissionStatus.onchange = updatePasteState;
-      }
-    } catch (err) {
-      // المتصفح لا يدعم هذه الميزة، نتجاهل الخطأ
-    }
-  };
 
   // التعامل مع الإدخال
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -87,17 +51,6 @@ export default function ActivationPage() {
     setCode(val);
 
     if (status === "error") setStatus("idle");
-
-    // إظهار/إخفاء زر اللصق بناءً على محتوى الحقل
-    if (val.length === 0) {
-      // إذا أصبح الحقل فارغاً، نتحقق مجدداً من الحافظة
-      navigator.clipboard
-        ?.readText()
-        .then((text) => setCanPaste(Boolean(text)))
-        .catch(() => setCanPaste(false));
-    } else {
-      setCanPaste(false);
-    }
   };
 
   // دالة اللصق
@@ -107,7 +60,6 @@ export default function ActivationPage() {
       if (text) {
         const cleanText = text.toUpperCase().replace(/[^A-Z0-9-]/g, "");
         setCode(cleanText);
-        setCanPaste(false);
         if (status === "error") setStatus("idle");
       }
     } catch (err) {
@@ -222,10 +174,7 @@ export default function ActivationPage() {
 
             {/* Render Logic for Right Side Icon/Button */}
             <div className="absolute inset-y-0 end-2 flex items-center">
-              {canPaste &&
-              !code &&
-              status !== "loading" &&
-              status !== "success" ? (
+              {!code && status !== "loading" && status !== "success" ? (
                 <button
                   type="button"
                   onClick={handlePaste}
