@@ -64,7 +64,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
       return {
         icon: ShieldCheck,
         title: locale === "ar" ? "أصلي ومعتمد" : "Genuine & Verified",
-        // تدرّج متحرك بدل اللون الواحد
         headerBg:
           "bg-[linear-gradient(120deg,rgba(34,197,94,0.18),rgba(34,197,94,0.06),rgba(34,197,94,0.18))] bg-[length:200%_200%] animate-[gradientShift_6s_ease_infinite]",
         borderClass: "border-qsolar-green/25",
@@ -109,7 +108,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
       : "Double-check the serial number or contact support."
     : null;
 
-  // عرض المواصفات بترتيب ثابت بدل الاعتماد على ترتيب البيانات الوارد من الخادم
   const specEntries =
     isSuccess && result.specs
       ? Object.entries(result.specs)
@@ -127,11 +125,9 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
 
   return (
     <div className="flex flex-col overflow-hidden rounded-2xl border border-qsolar-border bg-qsolar-surface shadow-lg">
-      {/* ===== 1. Status Header Block ===== */}
       <div
         className={`relative flex items-center gap-3 overflow-hidden px-5 py-4 ${status.headerBg} border-b ${status.borderClass}`}
       >
-        {/* نمط شبكي خفيف جداً يضيف عمقاً بصرياً */}
         <div
           aria-hidden
           className="pointer-events-none absolute inset-0 opacity-[0.07]"
@@ -141,7 +137,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
             backgroundSize: "22px 22px",
           }}
         />
-        {/* هالة ضوئية خلف الأيقونة */}
         <div
           aria-hidden
           className="pointer-events-none absolute -top-8 -start-6 h-24 w-24 rounded-full blur-2xl"
@@ -149,23 +144,22 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
         />
 
         <div
-          className={`relative flex h-10 w-10 items-center justify-center rounded-full ${status.iconBg} ${status.pulseClass}`}
+          className={`relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${status.iconBg} ${status.pulseClass}`}
         >
           <Icon size={24} weight="fill" className={status.textClass} />
         </div>
-        <div className="relative">
+        <div className="relative min-w-0">
           <h3 className={`text-lg font-bold ${status.textClass}`}>
             {status.title}
           </h3>
           {result.message && (
             <p className="text-xs opacity-90 mt-0.5">
-              {MESSAGES[result.message]?.[locale] }
+              {MESSAGES[result.message]?.[locale]}
             </p>
           )}
         </div>
       </div>
 
-      {/* ===== Content Body ===== */}
       <div className="p-5">
         {helperMessage && (
           <p className="mb-4 text-sm text-qsolar-text-secondary leading-relaxed">
@@ -173,7 +167,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </p>
         )}
 
-        {/* ===== 2. Core Info Block ===== */}
         {(isSuccess || isFailed) && (
           <dl className="mb-6 divide-y divide-qsolar-border/40">
             <InfoRow
@@ -201,7 +194,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </dl>
         )}
 
-        {/* ===== 3. Specs Grid ===== */}
         {isSuccess && specEntries.length > 0 && (
           <details className="group">
             <summary className="mb-3 cursor-pointer list-none text-sm font-semibold text-qsolar-muted uppercase tracking-wider [&::-webkit-details-marker]:hidden">
@@ -218,7 +210,8 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
               </span>
             </summary>
 
-            <div className="grid grid-cols-2 overflow-hidden rounded-xl border border-qsolar-border/60">
+            {/* تم إضافة w-full و max-w-full هنا للحاوية */}
+            <div className="grid w-full max-w-full min-w-0 grid-cols-2 overflow-hidden rounded-xl border border-qsolar-border/60">
               {specEntries.map(([key, value], index) => {
                 const label = SPEC_LABELS[key]?.[locale] ?? key;
                 const unit = SPEC_UNITS[key] ?? "";
@@ -226,14 +219,16 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
                 return (
                   <div
                     key={key}
-                    className={`flex min-h-20 flex-col justify-center gap-1 px-4 py-3 ${
+                    // تم إضافة min-w-0 هنا لمنع تمدد الخلية
+                    className={`flex min-h-20 min-w-0 flex-col justify-center gap-1 px-4 py-3 ${
                       index % 2 === 0 ? "border-e border-qsolar-border/60" : ""
                     } ${index < specEntries.length - 1 ? "border-b border-qsolar-border/60" : ""}`}
                   >
                     <span className="text-xs leading-tight text-qsolar-muted">
                       {label}
                     </span>
-                    <span className="text-sm font-semibold text-qsolar-text tabular-nums">
+                    {/* تم إضافة break-all لكسر الروابط الطويلة */}
+                    <span className="block min-w-0 max-w-full break-all text-sm font-semibold text-qsolar-text tabular-nums [overflow-wrap:anywhere]">
                       {value}{" "}
                       {unit && (
                         <span className="text-xs font-normal text-qsolar-muted">
@@ -248,7 +243,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </details>
         )}
 
-        {/* ===== 4. Action Button ===== */}
         {isError && onRetry && (
           <button
             type="button"
@@ -261,7 +255,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
         )}
       </div>
 
-      {/* ===== Keyframes ===== */}
       <style jsx global>{`
         @keyframes gradientShift {
           0%,
@@ -286,7 +279,6 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
   );
 }
 
-// ===== Sub-component =====
 function InfoRow({
   label,
   value,
@@ -299,10 +291,11 @@ function InfoRow({
   mono?: boolean;
 }) {
   return (
-    <div className="flex items-start justify-between py-2.5">
-      <dt className="text-sm text-qsolar-muted">{label}</dt>
+    <div className="flex items-start justify-between py-2.5 gap-4">
+      <dt className="text-sm text-qsolar-muted shrink-0">{label}</dt>
+      {/* إضافة break-all هنا أيضاً لضمان عدم خروج الأرقام التسلسلية الطويلة */}
       <dd
-        className={`text-sm dir-auto ${highlight ? "font-bold text-qsolar-text" : "text-qsolar-text"} ${mono ? "font-mono tracking-wide" : ""}`}
+        className={`text-sm text-end dir-auto break-all ${highlight ? "font-bold text-qsolar-text" : "text-qsolar-text"} ${mono ? "font-mono tracking-wide" : ""}`}
       >
         {value}
       </dd>

@@ -8,7 +8,8 @@ import {
   Spinner,
   ShieldCheck,
   GlobeHemisphereWest,
-  Barcode, // أيقونة الماسح
+  Barcode,
+  QrCode, // أيقونة الـ QR
 } from "@phosphor-icons/react";
 import { getAdapter } from "@/lib/verification/registry";
 import type { VerificationResult } from "@/lib/verification/types";
@@ -19,6 +20,7 @@ import ResultCard from "@/components/verify/ResultCard";
 import { CountrySelect } from "@/components/CountrySelect";
 import { saveVerificationToHistory } from "@/lib/db";
 import BarcodeScannerModal from "@/components/verify/BarcodeScannerModal";
+import QrScannerModal from "@/components/verify/QrScannerModal"; // تأكد من مسار مكون الـ QR
 
 export default function VerifyBrandPage() {
   const params = useParams<{ brand: string }>();
@@ -29,7 +31,7 @@ export default function VerifyBrandPage() {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<VerificationResult | null>(null);
   const [countryCode, setCountryCode] = useState("SY");
-  
+
   // حالة للتحكم في ظهور الماسح
   const [isScannerOpen, setIsScannerOpen] = useState(false);
 
@@ -37,6 +39,10 @@ export default function VerifyBrandPage() {
   const abortRef = useRef<AbortController | null>(null);
 
   const isJinko = adapter?.id.toLowerCase() === "jinko";
+  // التحقق مما إذا كان النوع بطارية (أو إذا كان الـ id هو lifepo4)
+  const isBattery =
+    adapter?.productType === "battery" ||
+    adapter?.id.toLowerCase() === "lifepo4";
 
   useEffect(() => {
     return () => abortRef.current?.abort();
@@ -167,16 +173,20 @@ export default function VerifyBrandPage() {
           disabled={loading}
           label={adapter.inputLabel[locale]}
           hint={adapter.inputHint?.[locale]}
-          
           endAdornment={
             <button
               type="button"
               onClick={() => setIsScannerOpen(true)}
               disabled={loading}
               className="p-1.5 text-qsolar-muted transition-colors hover:text-qsolar-orange"
-              aria-label="مسح الباركود"
+              aria-label={isBattery ? "مسح رمز QR" : "مسح الباركود"}
             >
-              <Barcode size={22} weight="fill" />
+              {/* تبديل الأيقونة بناءً على نوع المنتج */}
+              {isBattery ? (
+                <QrCode size={22} weight="fill" />
+              ) : (
+                <Barcode size={22} weight="fill" />
+              )}
             </button>
           }
         />
@@ -233,12 +243,20 @@ export default function VerifyBrandPage() {
         />
       )}
 
-      {/* مكون الماسح */}
-      <BarcodeScannerModal
-        isOpen={isScannerOpen}
-        onClose={() => setIsScannerOpen(false)}
-        onScan={handleScanResult}
-      />
+      {/* مكونات المسح المشروطة */}
+      {isBattery ? (
+        <QrScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onScan={handleScanResult}
+        />
+      ) : (
+        <BarcodeScannerModal
+          isOpen={isScannerOpen}
+          onClose={() => setIsScannerOpen(false)}
+          onScan={handleScanResult}
+        />
+      )}
     </div>
   );
 }

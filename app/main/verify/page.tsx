@@ -9,14 +9,14 @@ import {
   BatteryCharging,
   Plug,
   GridFour,
+  Lightning,
 } from "@phosphor-icons/react";
-import { useRouter } from "next/navigation"; // للاستخدام في App Router
+import { useRouter } from "next/navigation";
 import { adapters } from "@/lib/verification/registry";
 import { BrandAdapter } from "@/lib/verification/types";
 
-
 // تعريف أنواع الفلترة
-type FilterType = "all" | "panel" | "inverter" | "battery";
+type FilterType = "all" | "panel" | "inverter" | "battery" | "lifepo4";
 
 export default function VerifyPage() {
   const router = useRouter();
@@ -33,6 +33,8 @@ export default function VerifyPage() {
         return locale === "ar" ? "انفرترات" : "Inverters";
       case "battery":
         return locale === "ar" ? "بطاريات ليثيوم" : "Batteries";
+      case "lifepo4":
+        return locale === "ar" ? " LiFePO4" : "LiFePO4 ";
       default:
         return type;
     }
@@ -40,23 +42,21 @@ export default function VerifyPage() {
 
   // دالة للحصول على أيقونة مناسبة بناءً على الاسم النصي المخزن في adapter
   const getIconComponent = (iconName: string, productType: string) => {
-    // محاولة مطابقة الأيقونة من Phosphor Icons
-    // ملاحظة: هذا يعتمد على كيفية تخزين أسماء الأيقونات في registry
-    // إذا كانت الأسماء غير متطابقة تماماً، نعود لنوع المنتج كاحتياط
     const IconMap: Record<string, any> = {
       SolarPanel: SolarPanel,
       Battery: BatteryCharging,
       Plug: Plug,
       GridFour: GridFour,
+      Lightning: Lightning,
     };
 
-    // البحث عن الأيقونة بالاسم، أو العودة للأيقونة الافتراضية حسب النوع
     if (IconMap[iconName]) return IconMap[iconName];
 
     // Fallback based on productType
     if (productType === "panel") return SolarPanel;
     if (productType === "battery") return BatteryCharging;
     if (productType === "inverter") return Plug;
+    if (productType === "lifepo4") return Lightning;
 
     return GridFour; // Default
   };
@@ -67,6 +67,8 @@ export default function VerifyPage() {
 
     return adapters.filter((adapter) => {
       // 1. فلترة حسب النوع (Tab)
+      if (adapter.productType === "battery") return false;
+
       if (activeFilter !== "all" && adapter.productType !== activeFilter) {
         return false;
       }
@@ -84,10 +86,29 @@ export default function VerifyPage() {
 
   // التعامل مع النقر على الماركة
   const handleBrandClick = (adapterId: string) => {
-    // توجيه المستخدم لصفحة الإدخال الخاصة بهذه الماركة
-    // افترض أن المسار هو /verify/[brandId]
     router.push(`/main/verify/${adapterId}`);
   };
+
+  // التعامل مع النقر على خيار LiFePO4
+  const handleLifepo4Click = () => {
+    router.push("/main/verify/lifepo4");
+  };
+
+  // هل نعرض خيار LiFePO4 في القائمة؟
+  // يظهر فقط عند اختيار فلتر "الكل" أو "بطاريات"
+  const showLifepo4Option =
+    activeFilter === "all" || activeFilter === "battery";
+
+  // هل يتطابق خيار LiFePO4 مع نص البحث؟
+  const lifepo4MatchesSearch = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      "lifepo4".includes(q) ||
+      "خلايا".includes(q) ||
+      "lifepo4 cells".includes(q)
+    );
+  }, [query]);
 
   return (
     <div className="mx-auto flex h-full max-w-lg flex-col bg-qsolar-background">
@@ -95,7 +116,7 @@ export default function VerifyPage() {
       <header className="sticky top-0 z-10 bg-qsolar-background px-6 pb-4 pt-6 shadow-sm shadow-qsolar-black/10">
         <div className="mb-4 flex flex-col gap-1">
           <h1 className="text-2xl font-bold text-qsolar-text">
-            {locale === "ar" ? "الاستعلام عن  البيانات" : "Verify Authenticity"}
+            {locale === "ar" ? "الاستعلام عن البيانات" : "Verify Authenticity"}
           </h1>
           <p className="text-sm text-qsolar-muted">
             {locale === "ar"
@@ -156,12 +177,22 @@ export default function VerifyPage() {
             isActive={activeFilter === "battery"}
             onClick={() => setActiveFilter("battery")}
           />
+          <FilterChip
+            label={locale === "ar" ? " LiFePO4" : "LiFePO4 "}
+            icon={<Lightning size={16} />}
+            isActive={activeFilter === "lifepo4"}
+            onClick={() => {
+              setActiveFilter("lifepo4");
+              handleLifepo4Click();
+            }}
+          />
         </div>
       </header>
 
       {/* List Container */}
       <div className="flex-1 overflow-y-auto px-4 pb-6">
-        {filteredAdapters.length === 0 ? (
+        {filteredAdapters.length === 0 &&
+        !(showLifepo4Option && lifepo4MatchesSearch) ? (
           <div className="mt-12 flex flex-col items-center justify-center text-center opacity-60">
             <MagnifyingGlass
               size={48}
@@ -184,6 +215,34 @@ export default function VerifyPage() {
                 />
               </li>
             ))}
+
+            {/* خيار LiFePO4 - يظهر في آخر القائمة */}
+            {showLifepo4Option && lifepo4MatchesSearch && (
+              <li>
+                <button
+                  onClick={handleLifepo4Click}
+                  className="group flex w-full items-center gap-4 rounded-xl bg-qsolar-surface p-4 text-right transition-all duration-200 hover:bg-qsolar-surface-hover active:scale-[0.98] active:bg-qsolar-surface-active border border-transparent hover:border-qsolar-border-strong"
+                >
+                  <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-qsolar-surface-2 text-qsolar-orange group-hover:bg-qsolar-orange/10 transition-colors">
+                    <Lightning size={24} weight="duotone" />
+                  </div>
+                  <div className="flex flex-1 flex-col items-start gap-1 text-right">
+                    <span className="text-base font-semibold text-qsolar-text group-hover:text-qsolar-orange transition-colors">
+                      {locale === "ar" ? " LiFePO4" : "LiFePO4 Cells"}
+                    </span>
+                    <span className="text-xs text-qsolar-muted">
+                      {locale === "ar"
+                        ? "الاستعلام عن خلايا الليثيوم"
+                        : "Verify lithium cells"}
+                    </span>
+                  </div>
+                  <CaretRight
+                    size={20}
+                    className="shrink-0 text-qsolar-border-strong transition-transform duration-200 group-hover:translate-x-[-4px] group-hover:text-qsolar-orange rtl:rotate-180"
+                  />
+                </button>
+              </li>
+            )}
           </ul>
         )}
       </div>
