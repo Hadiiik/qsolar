@@ -31,7 +31,8 @@ import {
 } from "@/lib/db";
 
 const APP_VERSION = "2.2";
-const APP_URL = typeof window !== "undefined" ? window.location.origin+"/landing" : "";
+const APP_URL =
+  typeof window !== "undefined" ? window.location.origin + "/landing" : "";
 
 interface AccountClientProps {
   userName: string; // اسم صاحب الحساب
@@ -171,7 +172,33 @@ export function AccountClient({
                    pb-[calc(env(safe-area-inset-bottom)+5rem)]"
       >
         <div className="space-y-6 max-w-2xl mx-auto">
-          <h1 className="text-2xl font-bold text-qsolar-text">الحساب</h1>
+          <div className="flex items-center justify-between gap-3">
+            <h1 className="text-2xl font-bold text-qsolar-text">الحساب</h1>
+            <button
+              type="button"
+              onClick={async () => {
+                window.localStorage.removeItem(
+                  "qsolar:offline-warmer:last-run",
+                );
+
+                try {
+                  if ("caches" in window) {
+                    const cacheNames = await window.caches.keys();
+                    await Promise.all(
+                      cacheNames.map((cacheName) =>
+                        window.caches.delete(cacheName),
+                      ),
+                    );
+                  }
+                } finally {
+                  window.location.href = "/main";
+                }
+              }}
+              className="shrink-0 rounded-xl bg-green-600 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-green-700 active:bg-green-800"
+            >
+              تحديث التطبيق
+            </button>
+          </div>
 
           {/* تمرير الاسم والبيانات من الـ Props */}
           <IdentityCard name={userName} status="active" expiresAt="2027" />
