@@ -3,7 +3,7 @@
  * DESIGN: لا تغيّر هذا الشكل بدون مراجعة كل الـ adapters.
  */
 
-export type VerificationStatus = "success" | "failed" | "error";
+export type VerificationStatus = "success" | "failed" | "error"| "noservice";
 
 export type VerificationSpecs = {
   pmax?: number | string;

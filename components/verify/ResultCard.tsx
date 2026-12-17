@@ -58,6 +58,7 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
   const isSuccess = result.status === "success";
   const isFailed = result.status === "failed";
   const isError = result.status === "error";
+  const isNoService = String(result.status) === "noservice";
 
   const getStatusConfig = () => {
     if (isSuccess) {
@@ -86,6 +87,19 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
         glowColor: "rgba(239,68,68,0.35)",
       };
     }
+    if (isNoService) {
+      return {
+        icon: WifiSlash,
+        title: locale === "ar" ? "الخدمة متوقفة" : "Service Unavailable",
+        headerBg:
+          "bg-[linear-gradient(120deg,rgba(234,179,8,0.18),rgba(234,179,8,0.06),rgba(234,179,8,0.18))] bg-[length:200%_200%] animate-[gradientShift_6s_ease_infinite]",
+        borderClass: "border-qsolar-yellow/25",
+        textClass: "text-qsolar-yellow",
+        iconBg: "bg-qsolar-yellow/15 ring-1 ring-qsolar-yellow/30",
+        pulseClass: "",
+        glowColor: "rgba(234,179,8,0.35)",
+      };
+    }
     return {
       icon: Warning,
       title: locale === "ar" ? "تعذر التحقق" : "Verification Failed",
@@ -106,10 +120,14 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
     ? locale === "ar"
       ? "تأكد من كتابة الرقم التسلسلي بشكل صحيح أو تواصل مع الدعم الفني."
       : "Double-check the serial number or contact support."
+    : isNoService
+      ? locale === "ar"
+        ? "خدمة التحقق متوقفة حالياً. يرجى المحاولة لاحقاً."
+        : "The verification service is currently unavailable. Please try again later."
     : null;
 
   const specEntries =
-    isSuccess && result.specs
+    (isSuccess || isNoService) && result.specs
       ? Object.entries(result.specs)
           .filter(([, v]) => v !== undefined && v !== null)
           .sort(([keyA], [keyB]) => {
@@ -167,18 +185,22 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </p>
         )}
 
-        {(isSuccess || isFailed) && (
+        {(isSuccess || isFailed || isNoService) && (
           <dl className="mb-6 divide-y divide-qsolar-border/40">
-            <InfoRow
-              label={locale === "ar" ? "الماركة" : "Brand"}
-              value={result.brand}
-              highlight
-            />
-            <InfoRow
-              label={locale === "ar" ? "الرقم التسلسلي" : "Serial Number"}
-              value={result.serial}
-              mono
-            />
+            {(!isNoService || result.brand) && (
+              <InfoRow
+                label={locale === "ar" ? "الماركة" : "Brand"}
+                value={result.brand}
+                highlight
+              />
+            )}
+            {(!isNoService || result.serial) && (
+              <InfoRow
+                label={locale === "ar" ? "الرقم التسلسلي" : "Serial Number"}
+                value={result.serial}
+                mono
+              />
+            )}
             {result.model && (
               <InfoRow
                 label={locale === "ar" ? "الطراز" : "Model"}
@@ -194,7 +216,7 @@ export default function ResultCard({ result, locale = "ar", onRetry }: Props) {
           </dl>
         )}
 
-        {isSuccess && specEntries.length > 0 && (
+        {(isSuccess || isNoService) && specEntries.length > 0 && (
           <details className="group">
             <summary className="mb-3 cursor-pointer list-none text-sm font-semibold text-qsolar-muted uppercase tracking-wider [&::-webkit-details-marker]:hidden">
               <span className="inline-flex items-center gap-2">

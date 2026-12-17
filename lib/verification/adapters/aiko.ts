@@ -25,7 +25,7 @@ export const aikoAdapter: BrandAdapter = {
     };
     return {
   ...base,
-  status: "success",
+  status: "noservice",
   model: "خدمة التحقق متوقفة مؤقتاً من قِبل الشركة الأم (Aiko Solar). يرجى المحاولة لاحقاً.",
 };
 
