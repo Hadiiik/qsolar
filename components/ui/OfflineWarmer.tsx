@@ -22,9 +22,6 @@ const STATIC_PATHS = [
   "/main/history",
 ];
 
-const REQUEST_GAP_MS = 500; // تأخير بسيط بين الطلبات
-const REWARM_INTERVAL_MS = 24 * 60 * 60 * 1000; // مرة كل 24 ساعة فقط لتجنب الإزعاج
-
 export function OfflineWarmer() {
   const [visible, setVisible] = useState(false);
   const [progress, setProgress] = useState(0);
@@ -36,12 +33,10 @@ export function OfflineWarmer() {
     let cancelled = false;
 
     (async () => {
-      // التحقق مما إذا قمنا بالتسخين مؤخراً
-      const storageKey = "qsolar:offline-warmer:last-run";
-      const lastRun = Number(localStorage.getItem(storageKey) ?? 0);
+      const storageKey = "qsolar:offline-warmer:updated";
 
-      // إذا مر أقل من 24 ساعة، لا تفعل شيئاً (لتجنب الإزعاج واستهلاك البيانات)
-      if (Date.now() - lastRun < REWARM_INTERVAL_MS) return;
+      // التحديث مرة واحدة فقط عند عدم وجود العلم في التخزين المحلي
+      if (localStorage.getItem(storageKey) !== null) return;
 
       setVisible(true);
       setProgress(0);
@@ -53,31 +48,31 @@ export function OfflineWarmer() {
         if (cancelled || !navigator.onLine) break;
 
         try {
-          // جلب الصفحة وتخزينها في الـ Cache عبر الـ Service Worker
+          // تحديث الصفحة وتخزين أحدث نسخة في الـ Cache عبر Service Worker
           await fetch(path, {
             method: "GET",
-            headers: { "x-offline-warm": "true" }, // هيدر اختياري لتمييز الطلبات
+            cache: "reload",
+            headers: {
+              "Cache-Control": "no-cache",
+              "x-offline-warm": "true",
+            },
           });
         } catch (err) {
-          console.warn(`Failed to warm up: ${path}`, err);
+          console.warn(`Failed to update: ${path}`, err);
         }
 
         completed++;
         if (!cancelled) {
           setProgress(Math.round((completed / total) * 100));
         }
-
-        // انتظار قصير جداً لعدم إغراق الشبكة
-        await new Promise((r) => setTimeout(r, REQUEST_GAP_MS));
       }
 
       if (!cancelled && navigator.onLine) {
-        // حفظ وقت آخر تشغيل
-        localStorage.setItem(storageKey, String(Date.now()));
+        // وضع العلم بعد اكتمال التحديث لمنع التكرار
+        localStorage.setItem(storageKey, "true");
 
-        // إبقاء الشريط مكتملاً للحظة ثم إخفائه بنعومة
         setProgress(100);
-        await new Promise((r) => setTimeout(r, 1000));
+        await new Promise((resolve) => setTimeout(resolve, 1000));
         setVisible(false);
       }
     })();
@@ -110,7 +105,7 @@ export function OfflineWarmer() {
             {/* نص وحالة التقدم */}
             <div className="flex-1 min-w-0 flex flex-col justify-center">
               <span className="text-[10px] font-medium text-qsolar-text-secondary leading-none">
-                تهيئة التطبيق 
+                تهيئة التطبيق
               </span>
               <div className="w-full h-0.5 bg-qsolar-bg rounded-full mt-1 overflow-hidden">
                 <motion.div
